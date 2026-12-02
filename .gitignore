@@ -4,3 +4,4 @@ __pycache__/
 runs/
 demo-work/
 *.pyc
+node_modules/

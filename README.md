@@ -1,8 +1,8 @@
 # Form extraction test automation
 
-CMPE 187/287 · Project 1 · Deliverable 3 · FORM-CVS 1
+CMPE 187/287 · Project 1 · Deliverable 3 and final presentation · FORM-CVS 1
 
-Thomas Kim and Sai Thaw Di Nine · November 22, 2026
+Thomas Kim and Sai Thaw Di Nine · Deliverable 3: November 22, 2026 · Final presentation: December 2026
 
 This local repository tests whether an image reader can extract two fictional forms into structured data under 16 conditions from the team's Deliverable 2(A). Native Codex CLI is the primary execution path. A separate browser cohort exercised ChatGPT web. The selected product in the earlier design is ChatGPT mobile. This repository measures the two named execution paths.
 
@@ -11,12 +11,14 @@ This local repository tests whether an image reader can extract two fictional fo
 | File or folder | Contents |
 | --- | --- |
 | [Report PDF](Test_Automation_Report.pdf) / [Word original](Test_Automation_Report.docx) | Six-page report and editable original |
-| Presentation.pptx | Seven slides with presenter notes |
+| [Final presentation](FORM-CVS-1_Final_Presentation.pptx) / [PDF](FORM-CVS-1_Final_Presentation.pdf) | 20 slides plus 2 backup slides with presenter notes. Covers the mobile app and AI feature, AI test modeling, the 3D decision table, sample test cases, sample bugs, test complexity and coverage, and the conventional-versus-AI comparison with statistics. The recorded demo is embedded on backup slide B. |
+| [Speaker script](Speaker_Script.md) | Presenter notes for both speakers with timings (Thomas: slides 1–10, Sai: 11–19) |
 | [Watch the execution demo](Execution_Demo.mp4) | Chaptered screen recording with a live terminal, a before-and-after augmentation, five fresh Codex requests, the simulator, cost and script complexity. Includes English captions. |
 | [Demo script and commands](Demo_Script.txt) | Timestamped script and exact demo commands |
 | automation/ | Executable Python scripts, public data sample, fonts, case table and generated fixtures |
 | evidence/ | Original answer text and individual request receipts. The filmed take is separate. |
-| statistics/ | Per-field and per-attempt CSV files, summaries and measured script complexity |
+| statistics/ | Per-field and per-attempt CSV files, summaries, measured script complexity and `comparison.json` (conventional vs AI-model testing) |
+| presentation/ | Deck generator (`build_deck.js`), image cropper (`make_assets.py`) and slide images |
 | manual_review.html | Timed two-case worksheet for an independent human comparison |
 
 ## Open in Codex CLI
@@ -30,8 +32,11 @@ Python 3.10 or later supports the scorer, validation controls and simulator. Sco
 ```sh
 make test
 make replay
+make compare
 make gui
 ```
+
+`make compare` applies two oracles to the same saved answers: a conventional check (clean baseline forms, any well-formed answer passes) and the 3D AI test model (16 cases, typed field checks). It prints coverage for each, 95% Wilson intervals, exact McNemar and Fisher tests, and writes nothing unless you pass `--out`. The frozen output is `statistics/comparison.json`.
 
 Open the loopback URL printed by the simulator. The saved-result view presents each image next to its per-field checks. The live button sends the selected fictional form to Codex and writes a new receipt in a temporary folder. The CLI command line below offers an explicit output location.
 
@@ -79,7 +84,18 @@ The main CLI batch runs TC01–TC15 three times and the consistency batch runs T
 
 Two additional Codex reviewer calls assessed the saved web responses for TC01 and TC04 without the answer key. They matched both binary verdicts in 8.404 seconds, but the reviewer proposed null for the obscured mark. The project oracle requires [illegible]. Receipts appear in `evidence/visual-review/` and the repeatable script is `automation/review_visual.py`. These calls are separate from the extraction totals.
 
+Against the same 63 saved answers, the conventional check passed all of them and detected no defect. The 3D oracle detected all four D01 occurrences. Failures concentrate in TC04 (Fisher exact p = 0.00006 for the CLI). The conventional-versus-AI disagreement is directionally consistent but small (4 discordant answers, McNemar exact p = 0.125), and CLI and web pass rates do not differ detectably (p = 1.0).
+
 The public data, generated capture proxies and two-record evaluation limit generalization. The timed worksheet supplies a human comparison protocol. No observed student labor time or human speedup is claimed.
+
+## Rebuilding the presentation
+
+The deck reads every number from `statistics/`, so it cannot drift from the evidence. With Node.js and ffmpeg installed:
+
+```sh
+python presentation/make_assets.py
+make deck
+```
 
 ## Data and provenance
 

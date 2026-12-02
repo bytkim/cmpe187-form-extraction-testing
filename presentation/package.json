@@ -1,0 +1,13 @@
+{
+  "name": "form-cvs-1-final-presentation",
+  "private": true,
+  "description": "Builds FORM-CVS-1_Final_Presentation.pptx from the frozen statistics",
+  "scripts": { "build": "node build_deck.js" },
+  "dependencies": {
+    "pptxgenjs": "^4.0.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-icons": "^5.4.0",
+    "sharp": "^0.34.0"
+  }
+}

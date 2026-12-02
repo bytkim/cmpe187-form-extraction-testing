@@ -1,0 +1,133 @@
+{
+  "definitions": {
+    "conventional": "baseline forms TC01-TC02 only; pass = nonempty JSON object (or nonempty summary)",
+    "ai_model": "16-row 3D decision table; pass = every field matches its oracle (null, false, [illegible] distinct)"
+  },
+  "coverage": {
+    "conventional": {
+      "scenarios": 2,
+      "contexts": 1,
+      "inputs": 2,
+      "pairs": 2,
+      "grid_share": 0.0333,
+      "requirements": 5,
+      "expected_fields": 19
+    },
+    "ai_model": {
+      "scenarios": 16,
+      "contexts": 6,
+      "inputs": 10,
+      "pairs": 15,
+      "grid_share": 0.25,
+      "requirements": 8,
+      "expected_fields": 150
+    },
+    "selected_grid": 60
+  },
+  "cohorts": {
+    "codex-cli": {
+      "attempts": 48,
+      "blocked": 0,
+      "conventional_pass": {
+        "k": 48,
+        "n": 48,
+        "rate": 1.0,
+        "ci95": [
+          0.9259,
+          1.0
+        ]
+      },
+      "ai_model_pass": {
+        "k": 45,
+        "n": 48,
+        "rate": 0.9375,
+        "ci95": [
+          0.8316,
+          0.9785
+        ]
+      },
+      "ai_field_correct": {
+        "k": 447,
+        "n": 450,
+        "rate": 0.9933,
+        "ci95": [
+          0.9806,
+          0.9977
+        ]
+      },
+      "failures_detected": {
+        "conventional": 0,
+        "ai_model": 3
+      },
+      "baseline_only_failures": 0,
+      "failure_concentration": {
+        "case": "TC04",
+        "case_fail": 3,
+        "case_pass": 0,
+        "other_fail": 0,
+        "other_pass": 45,
+        "fisher_p": 5.8e-05
+      },
+      "mcnemar": {
+        "conv_pass_ai_fail": 3,
+        "conv_fail_ai_pass": 0,
+        "p_two_sided": 0.25
+      }
+    },
+    "chatgpt-web": {
+      "attempts": 15,
+      "blocked": 1,
+      "conventional_pass": {
+        "k": 15,
+        "n": 15,
+        "rate": 1.0,
+        "ci95": [
+          0.7961,
+          1.0
+        ]
+      },
+      "ai_model_pass": {
+        "k": 14,
+        "n": 15,
+        "rate": 0.9333,
+        "ci95": [
+          0.7018,
+          0.9881
+        ]
+      },
+      "ai_field_correct": {
+        "k": 142,
+        "n": 143,
+        "rate": 0.993,
+        "ci95": [
+          0.9615,
+          0.9988
+        ]
+      },
+      "failures_detected": {
+        "conventional": 0,
+        "ai_model": 1
+      },
+      "baseline_only_failures": 0,
+      "failure_concentration": {
+        "case": "TC04",
+        "case_fail": 1,
+        "case_pass": 0,
+        "other_fail": 0,
+        "other_pass": 14,
+        "fisher_p": 0.066667
+      },
+      "mcnemar": {
+        "conv_pass_ai_fail": 1,
+        "conv_fail_ai_pass": 0,
+        "p_two_sided": 1.0
+      }
+    }
+  },
+  "pooled_mcnemar": {
+    "conv_pass_ai_fail": 4,
+    "conv_fail_ai_pass": 0,
+    "p_two_sided": 0.125
+  },
+  "cli_vs_web_fisher_p": 1.0
+}

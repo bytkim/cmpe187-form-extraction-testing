@@ -2,7 +2,7 @@ PYTHON ?= python3
 ifndef RUN
 RUN := runs/$(shell date +%Y%m%d-%H%M%S)
 endif
-.PHONY: test fixtures live replay gui
+.PHONY: test fixtures live replay compare deck gui
 test:
 	$(PYTHON) automation/test_oracle.py
 fixtures:
@@ -12,5 +12,9 @@ live:
 replay:
 	$(PYTHON) automation/score.py evidence/codex-cli --out $(RUN)/codex
 	$(PYTHON) automation/score.py evidence/chatgpt-web --out $(RUN)/web
+compare:
+	$(PYTHON) automation/compare.py
+deck:
+	cd presentation && npm install --silent && node build_deck.js
 gui:
 	$(PYTHON) automation/simulator.py
