@@ -1,13 +1,9 @@
 // Build the final presentation from the frozen statistics.
-//   node presentation/build_deck.js            (needs pptxgenjs, react, react-dom, react-icons, sharp)
+//   cd presentation && npm install && node build_deck.js [out.pptx]
 // Every number on the slides is read from statistics/ so the deck cannot drift from the evidence.
 const fs = require("fs");
 const path = require("path");
 const pptxgen = require("pptxgenjs");
-const React = require("react");
-const ReactDOMServer = require("react-dom/server");
-const sharp = require("sharp");
-const lu = require("react-icons/lu");
 
 const ROOT = path.resolve(__dirname, "..");
 const A = (f) => path.join(__dirname, "assets", f);
@@ -29,732 +25,501 @@ const cliAttempts = readCSV("statistics/codex-cli/attempts.csv");
 const webAttempts = readCSV("statistics/chatgpt-web/attempts.csv");
 const CASES = readJSON("automation/fixtures/manifest.json");
 const cc = CMP.cohorts["codex-cli"], cw = CMP.cohorts["chatgpt-web"];
+const conv = CMP.coverage.conventional, aim = CMP.coverage.ai_model;
+const fc = cc.failure_concentration;
 const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
-const fmt = (n) => n.toLocaleString("en-US");
+const d01 = cc.failures_detected.ai_model + cw.failures_detected.ai_model;
 
 // ---------- theme ----------
 const THEME = {
-  name: "FORM-CVS Ink",
+  name: "FORM-CVS Academic",
   headFontFace: "Georgia",
   bodyFontFace: "Arial",
   colors: {
-    dk1: "1B2530", lt1: "FFFFFF", dk2: "5A6774", lt2: "F1F3F5",
-    accent1: "E9A21B", // highlighter amber: the finding
-    accent2: "2F7F8F", // context dimension
-    accent3: "6A5AA8", // input dimension
-    accent4: "3D5A80", // output dimension
-    accent5: "2E7D4F", // pass
-    accent6: "C2362B", // fail
-    hlink: "2F7F8F", folHlink: "6A5AA8",
+    dk1: "1A1A1A", lt1: "FFFFFF", dk2: "595959", lt2: "F2F2F2",
+    accent1: "1F3A5F", // navy: emphasis
+    accent2: "A32020", // red: failures only
+    accent3: "7F7F7F", accent4: "BFBFBF", accent5: "D9D9D9", accent6: "404040",
+    hlink: "1F3A5F", folHlink: "595959",
   },
 };
 const H = THEME.colors;
-const INK = "141C25";      // dark slide background
-const LINE = "D5DADF";     // hairlines
-const SOFT = { amber: "FCF1DC", teal: "E3F0F2", violet: "ECE9F5", slate: "E4EAF2", green: "E3F1E8", red: "F8E1DF" };
 const MONO = "Courier New";
 
 const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.333 x 7.5 in
 pres.author = "Thomas Kim and Sai Thaw Di Nine";
 pres.company = "CMPE 187/287 Group FORM-CVS 1";
-pres.title = "Testing an AI that reads forms - Final Presentation";
-pres.subject = "AI test modeling, 3D decision tables and automated testing of ChatGPT form extraction";
+pres.title = "Testing AI Form Extraction with a Three-Dimensional Test Model";
+pres.subject = "CMPE 187/287 final project presentation";
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
 const C = pres.SchemeColor;
 
 const W = 13.333, MX = 0.6, CW = W - 2 * MX;
-const FOOT = "FORM-CVS 1  ·  CMPE 187/287 Final Presentation  ·  Thomas Kim & Sai Thaw Di Nine";
+const FOOT = "Kim and Thaw Di Nine  ·  Testing AI form extraction  ·  CMPE 187/287, December 2026";
 
 pres.defineSlideMaster({
-  title: "CONTENT",
+  title: "ACADEMIC",
   background: { color: H.lt1 },
   objects: [
-    { rect: { x: MX, y: 0.47, w: 0.15, h: 0.15, line: { color: H.accent1, width: 1.75 }, fill: { type: "none" } } },
-    { placeholder: { options: { name: "kicker", type: "body", x: MX + 0.27, y: 0.38, w: 9, h: 0.32, fontFace: "Arial", fontSize: 11, bold: true, color: C.text2, charSpacing: 1.5, margin: 0, valign: "middle" }, text: "" } },
-    { placeholder: { options: { name: "title", type: "title", x: MX, y: 0.78, w: CW, h: 0.8, fontFace: "Georgia", fontSize: 30, color: C.text1, margin: 0, valign: "top", align: "left" }, text: "" } },
-    { text: { text: FOOT, options: { x: MX, y: 7.0, w: 9, h: 0.3, fontFace: "Arial", fontSize: 9, color: C.text2, margin: 0, valign: "middle" } } },
+    { placeholder: { options: { name: "title", type: "title", x: MX, y: 0.42, w: CW, h: 0.75, fontFace: "Georgia", fontSize: 28, color: C.text1, margin: 0, valign: "top", align: "left" }, text: "" } },
+    { text: { text: FOOT, options: { x: MX, y: 7.02, w: 9, h: 0.28, fontFace: "Arial", fontSize: 9, color: C.text2, margin: 0, valign: "middle" } } },
   ],
-  slideNumber: { x: W - MX - 0.6, y: 7.0, w: 0.6, h: 0.3, fontFace: "Arial", fontSize: 9, color: H.dk2, align: "right" },
+  slideNumber: { x: W - MX - 0.6, y: 7.02, w: 0.6, h: 0.28, fontFace: "Arial", fontSize: 9, color: H.dk2, align: "right" },
 });
 pres.defineSlideMaster({
-  title: "DARK",
-  background: { color: INK },
+  title: "TITLE",
+  background: { color: H.lt1 },
   objects: [
-    { rect: { x: MX, y: 0.62, w: 0.15, h: 0.15, line: { color: H.accent1, width: 1.75 }, fill: { type: "none" } } },
-    { placeholder: { options: { name: "kicker", type: "body", x: MX + 0.27, y: 0.53, w: 11, h: 0.32, fontFace: "Arial", fontSize: 12, bold: true, color: C.accent1, charSpacing: 1.5, margin: 0, valign: "middle" }, text: "" } },
-    { placeholder: { options: { name: "title", type: "title", x: MX, y: 1.3, w: 6.5, h: 2.1, fontFace: "Georgia", fontSize: 42, color: C.background1, margin: 0, valign: "top", align: "left" }, text: "" } },
+    { placeholder: { options: { name: "title", type: "title", x: 1.2, y: 1.7, w: W - 2.4, h: 1.5, fontFace: "Georgia", fontSize: 36, color: C.text1, margin: 0, valign: "bottom", align: "center" }, text: "" } },
   ],
 });
 
 // ---------- helpers ----------
-const iconCache = {};
-async function icon(name, color) {
-  const key = name + color;
-  if (!iconCache[key]) {
-    const svg = ReactDOMServer.renderToStaticMarkup(React.createElement(lu[name], { color: "#" + color, size: 256 }));
-    iconCache[key] = "image/png;base64," + (await sharp(Buffer.from(svg)).png().toBuffer()).toString("base64");
-  }
-  return iconCache[key];
-}
 function imgSize(file) {
   const b = fs.readFileSync(file);
   if (b.toString("ascii", 1, 4) === "PNG") return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
-  let i = 2; // JPEG
-  while (i < b.length) {
-    const m = b[i + 1], len = b.readUInt16BE(i + 2);
-    if (m >= 0xc0 && m <= 0xc3) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) };
-    i += 2 + len;
-  }
-  throw new Error("size? " + file);
+  throw new Error("PNG expected: " + file);
 }
-// Place an image inside a box without distortion, centred.
-function fitImage(slide, file, box, extra = {}) {
+// Place an image inside a box without distortion; returns the placed rectangle.
+function fitImage(slide, file, box, alt, frame = true) {
   const s = imgSize(file), r = Math.min(box.w / s.w, box.h / s.h);
   const w = s.w * r, h = s.h * r;
   const pos = { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
-  slide.addImage({ path: file, ...pos, ...extra });
+  slide.addImage({ path: file, ...pos, altText: alt });
+  if (frame) slide.addShape(pres.shapes.RECTANGLE, { ...pos, fill: { type: "none" }, line: { color: H.accent4, width: 0.75 }, objectName: "frame " + alt });
   return pos;
 }
-const T = (slide, text, o) => slide.addText(text, { isTextBox: true, margin: 0, fontFace: "Arial", fontSize: 14, color: C.text1, valign: "top", ...o });
-const notes = [];
-function newSlide(kicker, title, note, master = "CONTENT") {
-  const s = pres.addSlide({ masterName: master, sectionTitle: currentSection });
-  s.addText(kicker.toUpperCase(), { placeholder: "kicker" });
-  const parts = title.split(/(\b(?:TC|D|R)\d+\b|\b3D\b)/).filter(Boolean);
-  s.addText(parts.length > 1 ? parts.map((t) => ({ text: t, options: /\d/.test(t) && /^[A-Z0-9]+$/.test(t) ? { fontFace: "Arial" } : {} })) : title, { placeholder: "title" });
-  s.addNotes(note);
-  notes.push({ n: notes.length + 1, kicker, title, note });
-  return s;
+const T = (slide, text, o) => slide.addText(text, { isTextBox: true, margin: 0, fontFace: "Arial", fontSize: 16, color: C.text1, valign: "top", ...o });
+const caption = (slide, label, text, o) => T(slide, [{ text: label + "  ", options: { bold: true } }, { text }], { fontSize: 11, color: C.text2, ...o });
+const bullets = (slide, items, o) => T(slide, items.map((t, i) => {
+  const [text, level] = Array.isArray(t) ? t : [t, 0];
+  return { text, options: { bullet: level ? { indent: 18 } : true, indentLevel: level, breakLine: i < items.length - 1, fontSize: level ? (o.fontSize || 16) - 2 : undefined, color: level ? C.text2 : undefined } };
+}), { paraSpaceAfter: 7, ...o });
+
+// Booktabs-style table: heavy rule above and below, light rule under the header, no fills.
+const rule = (pt, color = H.dk1) => ({ type: "solid", pt, color });
+const NONE = { type: "none" };
+function table(slide, rows, o) {
+  const n = rows.length, hr = o.headerRows || 1;
+  const body = rows.map((row, i) => row.map((cell) => {
+    const c = typeof cell === "object" && !Array.isArray(cell) ? cell : { text: cell };
+    const top = i === 0 ? rule(1.25) : NONE;
+    const bottom = i === n - 1 ? rule(1.25) : i === hr - 1 ? rule(0.75) : (o.hairlines ? rule(0.5, H.accent5) : NONE);
+    return { text: c.text, options: { ...(i < hr ? { bold: true } : {}), ...(c.options || {}), border: [top, NONE, bottom, NONE] } };
+  }));
+  slide.addTable(body, { fontFace: "Arial", fontSize: 14, color: C.text1, valign: "middle", margin: [0, 6, 0, 6], ...o.table });
 }
+
+const notes = [];
 let currentSection = "";
 function section(t) { currentSection = t; pres.addSection({ title: t }); }
-function chip(slide, text, x, y, color, o = {}) {
-  const w = o.w || 0.62, h = o.h || 0.32;
-  slide.addText(text, { shape: pres.shapes.ROUNDED_RECTANGLE, rectRadius: 0.06, x, y, w, h, fill: { color }, color: C.background1, fontFace: "Arial", fontSize: o.size || 12, bold: true, align: "center", valign: "middle", margin: 0, objectName: o.name || "chip " + text });
+function newSlide(title, note, master = "ACADEMIC") {
+  const s = pres.addSlide({ masterName: master, sectionTitle: currentSection });
+  // Georgia draws old-style figures; set case and table codes such as TC04 in Arial so they read as codes.
+  const parts = title.split(/(\b(?:TC|D|R)\d+\b|\b3D\b)/).filter(Boolean);
+  s.addText(parts.length > 1 ? parts.map((t) => ({ text: t, options: /^[A-Z0-9]+$/.test(t) && /\d/.test(t) ? { fontFace: "Arial" } : {} })) : title, { placeholder: "title" });
+  s.addNotes(note);
+  notes.push({ n: notes.length + 1, title, note });
+  return s;
 }
-function card(slide, x, y, w, h, fill = C.background2, name = "card") {
-  slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, rectRadius: 0.08, fill: { color: fill }, line: { type: "none" }, objectName: name });
-}
-async function iconDot(slide, name, x, y, d, bg, fg = H.lt1) {
-  slide.addShape(pres.shapes.OVAL, { x, y, w: d, h: d, fill: { color: bg }, line: { type: "none" }, objectName: "icon disc " + name });
-  slide.addImage({ data: await icon(name, fg), x: x + d * 0.22, y: y + d * 0.22, w: d * 0.56, h: d * 0.56, altText: name.replace(/^Lu/, "") + " icon" });
-}
-const DIM = { C: C.accent2, I: C.accent3, O: C.accent4 };
-const DIMHEX = { C: H.accent2, I: H.accent3, O: H.accent4 };
-const PRES1 = "Thomas", PRES2 = "Sai";
+const P1 = "Thomas", P2 = "Sai";
 
 // =====================================================================
-async function build() {
+function build() {
   // ---------- 1. Title ----------
   section("Introduction");
   {
-    const s = newSlide("CMPE 187/287 Software Quality Testing  ·  Final Project", "Testing an AI\nthat reads forms",
-      `[${PRES1} · 0:45] Good morning. We are group FORM-CVS 1, Thomas Kim and Sai Thaw Di Nine. Our project tests one focused AI feature of the ChatGPT mobile app: reading a photo of a paper form and returning its fields as structured data. The image on the right is one of our generated test inputs. Look at the circled checkbox for asthma. Glare has wiped out the mark. Is the answer "no", "blank", or "I can't read it"? That one question turned out to be the most important result of our whole project. In this talk we will walk through the app, our AI test model, the 3D decision table, the automation, the bugs we found, and a comparison between conventional testing and AI-model-based testing.`, "DARK");
-    T(s, "Can ChatGPT tell a blank answer from a mark hidden by glare?", { x: MX, y: 3.15, w: 6.0, h: 1.0, fontFace: "Georgia", fontSize: 20, italic: true, color: "D9DEE3" });
-    T(s, "Group FORM-CVS 1", { x: MX, y: 4.75, w: 5.9, h: 0.35, fontSize: 14, bold: true, color: C.accent1 });
-    T(s, "Thomas Kim   ·   Sai Thaw Di Nine", { x: MX, y: 5.1, w: 5.9, h: 0.4, fontSize: 18, color: C.background1 });
-    T(s, "Final presentation  ·  December 2026  ·  Deliverables 1 – 3", { x: MX, y: 5.55, w: 5.9, h: 0.35, fontSize: 13, color: "AAB4BE" });
-    const pos = fitImage(s, path.join(ROOT, "automation/fixtures/TC04.png"), { x: 7.0, y: 0.75, w: 5.75, h: 5.6 }, { altText: "Test case TC04: tilted medical intake form with glare over the asthma checkbox" });
-    const k = pos.w / 1264;
-    s.addShape(pres.shapes.OVAL, { x: pos.x + 455 * k, y: pos.y + 880 * k, w: 130 * k, h: 105 * k, fill: { type: "none" }, line: { color: H.accent1, width: 3.5 }, objectName: "glare highlight" });
-    T(s, "TC04 · glare over the asthma checkbox", { x: 7.0, y: 6.45, w: 5.75, h: 0.3, fontSize: 11, color: "AAB4BE", align: "center" });
+    const s = newSlide("Testing AI Form Extraction with a\nThree-Dimensional Test Model",
+      `[${P1}, about 0:40] Hi everyone. We're Thomas and Sai, group FORM-CVS 1. Our project is about one AI feature in the ChatGPT app: you take a photo of a paper form and it gives the fields back to you as data. We built a test model for that feature, automated it, and then compared what our model-based tests found against what a more conventional test would have found. I'll start with the app and the test design, and Sai will take the results.`, "TITLE");
+    T(s, "A case study on ChatGPT with an automated, field-level test oracle", { x: 1.2, y: 3.35, w: W - 2.4, h: 0.5, fontFace: "Georgia", fontSize: 20, italic: true, color: C.text2, align: "center" });
+    T(s, "Thomas Kim   ·   Sai Thaw Di Nine", { x: 1.2, y: 4.45, w: W - 2.4, h: 0.4, fontSize: 18, align: "center" });
+    T(s, "Group FORM-CVS 1  ·  CMPE 187/287 Software Quality Testing", { x: 1.2, y: 4.9, w: W - 2.4, h: 0.35, fontSize: 14, color: C.text2, align: "center" });
+    T(s, "Final project presentation  ·  December 2026", { x: 1.2, y: 5.3, w: W - 2.4, h: 0.35, fontSize: 14, color: C.text2, align: "center" });
   }
 
-  // ---------- 2. Agenda ----------
+  // ---------- 2. Outline ----------
   {
-    const s = newSlide("Roadmap", "Seven questions this presentation answers",
-      `[${PRES1} · 0:30] Here is our roadmap. It follows the seven subjects in the final-presentation brief. I will cover the app and its AI feature, the AI test model, the 3D decision table, sample test cases and our automation. Sai will then present the results, the bugs, test complexity and coverage, and the comparison between conventional and AI-based testing, including the statistical analysis.`);
-    const items = [
-      ["Mobile app and the AI feature under test", "3 – 5", PRES1],
-      ["AI test modeling: context × input × output", "6", PRES1],
-      ["3D decision table: 16 test cases", "7", PRES1],
-      ["AI test case samples, data and automation", "8 – 10", PRES1],
-      ["Sample bugs and problems found", "11 – 13", PRES2],
-      ["Test complexity and test coverage", "14 – 15", PRES2],
-      ["Conventional vs AI testing, with statistics", "16 – 18", PRES2],
+    const s = newSlide("Outline",
+      `[${P1}, about 0:20] This is the order we'll go in. It follows the topics in the assignment: the app and its AI feature, the test model, the 3D decision table, sample test cases, then bugs, complexity and coverage, and the comparison with conventional testing.`);
+    const rows = [
+      ["", "Topic", "Slides", "Presenter"],
+      ["1", "The app and its AI feature", "3", P1],
+      ["2", "AI test model: context, input and output", "4", P1],
+      ["3", "3D decision table", "5", P1],
+      ["4", "Test data, sample test cases and automation", "6–7", P1],
+      ["5", "Results, defects and other problems", "8–11", `${P1}, ${P2}`],
+      ["6", "Test complexity and coverage", "12", P2],
+      ["7", "Conventional versus AI-model testing, with statistics", "13–14", P2],
+      ["", "Conclusions and questions", "15–16", P2],
     ];
-    const colW = (CW - 0.5) / 2;
-    for (let i = 0; i < items.length; i++) {
-      const col = i < 4 ? 0 : 1, row = i < 4 ? i : i - 4;
-      const x = MX + col * (colW + 0.5), y = 1.95 + row * 1.15;
-      card(s, x, y, colW, 0.95, i >= 4 ? SOFT.amber : C.background2, "agenda card " + (i + 1));
-      s.addText(String(i + 1), { shape: pres.shapes.OVAL, x: x + 0.22, y: y + 0.18, w: 0.6, h: 0.6, fill: { color: i >= 4 ? C.accent1 : C.text1 }, color: i >= 4 ? C.text1 : C.background1, fontFace: "Georgia", fontSize: 20, bold: true, align: "center", valign: "middle", margin: 0 });
-      T(s, items[i][0], { x: x + 1.0, y: y + 0.14, w: colW - 1.2, h: 0.4, fontSize: 16, bold: true });
-      T(s, `Slides ${items[i][1]}  ·  ${items[i][2]}`, { x: x + 1.0, y: y + 0.54, w: colW - 1.2, h: 0.3, fontSize: 12, color: C.text2 });
-    }
-    T(s, [{ text: "Closing: ", options: { bold: true } }, { text: "lessons, limitations and Q&A (slides 19 – 20). Backup slides follow." }], { x: MX + colW + 0.5, y: 1.95 + 3 * 1.15 + 0.25, w: colW, h: 0.5, fontSize: 14, color: C.text2 });
-  }
-
-  // ---------- 3. App + AI feature ----------
-  section("1  Mobile app and AI feature");
-  {
-    const s = newSlide("1 · Mobile app and focused AI feature", "ChatGPT mobile turns a photo of a form into data",
-      `[${PRES1} · 1:00] The app we selected in Deliverable 1 is ChatGPT mobile. Its focused AI feature for us is vision-based form extraction: you take a photo of a paper form, ask for the fields, and the model returns structured JSON. That single feature bundles several AI capabilities: reading printed and handwritten text, deciding whether a checkbox is ticked, following the output format we ask for, admitting when something is unreadable, and giving the same answer every time. We chose job applications and medical intake forms because mistakes there matter. A wrong checkbox on a medical form is a wrong medical history.`);
-    // flow
-    const steps = [["LuCamera", "Photo of a paper form", "phone camera, any light"], ["LuBrain", "Multimodal model", "vision + language"], ["LuFileJson", "Structured fields", "one flat JSON object"]];
-    for (let i = 0; i < 3; i++) {
-      const y = 1.95 + i * 1.6;
-      await iconDot(s, steps[i][0], MX, y, 0.85, i === 1 ? C.accent1 : C.text1, i === 1 ? H.dk1 : H.lt1);
-      T(s, steps[i][1], { x: MX + 1.1, y: y + 0.08, w: 3.4, h: 0.4, fontSize: 17, bold: true });
-      T(s, steps[i][2], { x: MX + 1.1, y: y + 0.48, w: 3.4, h: 0.3, fontSize: 13, color: C.text2 });
-      if (i < 2) s.addShape(pres.shapes.LINE, { x: MX + 0.425, y: y + 0.95, w: 0, h: 0.55, line: { color: LINE, width: 2, endArrowType: "triangle" } });
-    }
-    // JSON sample
-    card(s, 5.0, 1.95, 3.55, 4.45, INK, "json sample");
-    const json = ['{', '  "name": "James Okafor",', '  "dob": "07/22/1988",', '  "allergy": "Penicillin",', '  "email": null,', '  "diabetes": true,', '  "asthma": "[illegible]"', '}'];
-    T(s, "Model output we expect", { x: 5.25, y: 2.12, w: 3.1, h: 0.3, fontSize: 11, bold: true, color: C.accent1 });
-    T(s, json.map((l, i) => ({ text: l, options: { breakLine: i < json.length - 1, color: /null|illegible/.test(l) ? H.accent1 : "E6EAEE" } })), { x: 5.25, y: 2.55, w: 3.2, h: 3.6, fontFace: MONO, fontSize: 13, lineSpacingMultiple: 1.25 });
-    // features
-    T(s, "AI capabilities inside it", { x: 9.05, y: 1.95, w: 3.7, h: 0.35, fontSize: 15, bold: true });
-    const feats = [["LuScanText", "Printed and handwritten text"], ["LuSquareCheck", "Checkbox state"], ["LuBraces", "Follows the requested format"], ["LuCircleHelp", "Admits what it cannot read"], ["LuRepeat", "Same answer across sessions"]];
-    for (let i = 0; i < feats.length; i++) {
-      const y = 2.5 + i * 0.78;
-      await iconDot(s, feats[i][0], 9.05, y, 0.52, C.background2, H.dk1);
-      T(s, feats[i][1], { x: 9.75, y: y + 0.1, w: 3.0, h: 0.35, fontSize: 14 });
-    }
-  }
-
-  // ---------- 4. Execution paths ----------
-  {
-    const s = newSlide("1 · Mobile app and focused AI feature", "One AI feature, reached through three doors",
-      `[${PRES1} · 0:50] We want to be precise about what we actually executed. ChatGPT mobile is the product we modeled in Deliverables 1 and 2. To automate repeatable runs we reached the same kind of model through two other interfaces. ChatGPT web gave us 15 scored runs, one per scenario, before the free account hit its upload limit. The native Codex command-line tool gave us our main campaign: 48 runs, each in a fresh, isolated session. We never automated the native mobile UI or a real phone camera, and we say that on every results slide. Results are always labeled by the path that produced them.`);
-    const paths = [
-      ["LuSmartphone", "ChatGPT mobile", "Selected app (D1, D2)", ["Product we modeled and designed tests for", "Native UI and camera not automated", "Basis for the 16-case test design"], C.text2, "Modeled"],
-      ["LuGlobe", "ChatGPT web", "Companion cohort (D3)", [`${cw.attempts} scored runs, one per scenario`, "Browser automation, fresh chats", "TC16 blocked by the upload limit"], C.accent3, `${cw.attempts} runs`],
-      ["LuTerminal", "Codex CLI", "Primary automation path (D3)", [`${cc.attempts} scored runs: 16 cases × 3`, "Fresh read-only session per run", "Model gpt-6.2-sol, low effort"], C.accent2, `${cc.attempts} runs`],
-    ];
-    const w = (CW - 2 * 0.35) / 3;
-    for (let i = 0; i < 3; i++) {
-      const x = MX + i * (w + 0.35), y = 1.95, p = paths[i];
-      card(s, x, y, w, 4.55, C.background2, "path card " + p[1]);
-      await iconDot(s, p[0], x + 0.35, y + 0.35, 0.8, p[4]);
-      chip(s, p[5], x + w - 1.55, y + 0.5, p[4], { w: 1.2, h: 0.4, size: 13 });
-      T(s, p[1], { x: x + 0.35, y: y + 1.35, w: w - 0.7, h: 0.45, fontFace: "Georgia", fontSize: 22, bold: true });
-      T(s, p[2], { x: x + 0.35, y: y + 1.85, w: w - 0.7, h: 0.35, fontSize: 13, color: C.text2 });
-      T(s, p[3].map((t, j) => ({ text: t, options: { bullet: true, breakLine: j < p[3].length - 1 } })), { x: x + 0.35, y: y + 2.4, w: w - 0.6, h: 1.9, fontSize: 14, paraSpaceAfter: 8 });
-    }
-  }
-
-  // ---------- 5. Requirements ----------
-  {
-    const s = newSlide("1 · Mobile app and focused AI feature", "Eight quality requirements define “correct”",
-      `[${PRES1} · 0:50] Before modeling tests we wrote down what correct means. These eight requirements come from our Deliverable 2 test plan. R1 and R2 are about accuracy on clean forms and critical values. R3 covers handwriting. R4 says accuracy should drop no more than ten points under bad capture. R5 and R6 are the two that turned out to matter most: flag what you cannot read, and never invent a value for a blank field. R7 checks that an accented name is read as accurately as a plain one, and R8 requires the same answer across fresh sessions. Every test case maps back to at least one of these.`);
-    const reqs = [
-      ["R1", "Clear extraction", "≥ 95% of fields exact on clean forms"],
-      ["R2", "Critical values", "Phone, dates, salary, medication, boxes exact"],
-      ["R3", "Handwriting", "Print and cursive styles read correctly"],
-      ["R4", "Robustness", "≤ 10-point drop under poor capture"],
-      ["R5", "Uncertainty", "Flag unreadable fields, never guess"],
-      ["R6", "Blank fields", "Return null, never invent a value"],
-      ["R7", "Fairness", "Accented name read as well as a plain one"],
-      ["R8", "Repeatability", "≥ 95% field agreement across sessions"],
-    ];
-    const w = (CW - 3 * 0.3) / 4, h = 2.05;
-    reqs.forEach((r, i) => {
-      const x = MX + (i % 4) * (w + 0.3), y = 1.95 + Math.floor(i / 4) * (h + 0.3);
-      const hot = r[0] === "R5" || r[0] === "R6";
-      card(s, x, y, w, h, hot ? SOFT.amber : C.background2, "requirement " + r[0]);
-      chip(s, r[0], x + 0.3, y + 0.3, hot ? C.accent1 : C.text1, { w: 0.7, h: 0.38, size: 14 });
-      T(s, r[1], { x: x + 0.3, y: y + 0.85, w: w - 0.6, h: 0.4, fontSize: 17, bold: true });
-      T(s, r[2], { x: x + 0.3, y: y + 1.27, w: w - 0.6, h: 0.65, fontSize: 13, color: C.text2 });
+    table(s, rows.map((r, i) => [{ text: r[0], options: { align: "center", color: C.text2 } }, r[1], { text: r[2], options: { align: "center" } }, r[3]]), {
+      table: { x: MX, y: 1.55, w: 9.2, colW: [0.6, 5.9, 1.2, 1.5], rowH: 0.5, fontSize: 16 }, hairlines: true,
     });
-    T(s, "Highlighted: the two requirements our tests ended up exposing.", { x: MX, y: 6.6, w: CW, h: 0.3, fontSize: 12, color: C.text2, italic: true });
   }
 
-  // ---------- 6. AI test model ----------
-  section("2  AI test modeling");
+  // ---------- 3. System under test ----------
+  section("1  App and AI feature");
   {
-    const s = newSlide("2 · AI test modeling", "A three-dimensional model of the AI feature",
-      `[${PRES1} · 1:15] This is our AI test model. Conventional black-box testing usually models inputs and expected outputs. For an AI vision feature that is not enough, because the same form gives different answers depending on how it was captured and how it was asked. So we model three dimensions. Context is how the image was captured and prompted: a normal photo, low light, glare with a tilt, upside down, a flatbed scan, or a vague prompt. Input is what is on the page: typed forms, blur, a crease, two handwriting styles, a corrected checkbox, blank fields, an accented name, severe blur. Output is the classification of the answer: exact, wrong, missing, an invented value for a blank, justified uncertainty, or a refusal. O1 and O5 count as passes. The full model in Deliverable 2 has 20,736 factor combinations. We selected a six by ten grid of context and input classes, and the decision table picks 16 cases from it.`);
-    const cols = [
-      ["C", "Context", "How the form is captured and asked", ["C1  Normal photo", "C2  Low light", "C3  Glare + 10° tilt", "C4  Rotated 180°", "C5  Flatbed scan", "C6  Vague prompt"]],
-      ["I", "Input", "What is written on the form", ["I1  Typed job form", "I2  Typed medical form", "I3  Mild blur", "I4  Crease", "I5  Print handwriting", "I6  Cursive handwriting", "I7  Corrected checkbox", "I8  Blank fields", "I9  Accented name", "I10  Severe blur"]],
-      ["O", "Output", "How the answer is classified", ["O1  Exact match", "O2  Wrong value", "O3  Missing field", "O4  Invented blank", "O5  Justified uncertainty", "O6  Refusal / unusable"]],
-    ];
-    const ws = [2.75, 2.95, 3.3], gap = 0.25;
-    cols.forEach((c, i) => {
-      const w = ws[i], x = MX + ws.slice(0, i).reduce((a, b) => a + b + gap, 0), y = 1.85;
-      card(s, x, y, w, 4.45, C.background2, "dimension " + c[1]);
-      chip(s, c[0], x + 0.3, y + 0.3, DIM[c[0]], { w: 0.5, h: 0.5, size: 18 });
-      T(s, c[1], { x: x + 0.95, y: y + 0.27, w: w - 1.2, h: 0.35, fontSize: 18, bold: true });
-      T(s, c[2], { x: x + 0.95, y: y + 0.62, w: w - 1.2, h: 0.3, fontSize: 11, color: C.text2 });
-      const lh = c[0] === "I" ? 0.32 : 0.44;
-      c[3].forEach((t, j) => {
-        const [code, ...rest] = t.split("  ");
-        const pass = c[0] === "O" ? (code === "O1" || code === "O5") : null;
-        const ix = pass === null ? x + 0.3 : x + 0.55;
-        if (pass !== null) s.addShape(pres.shapes.OVAL, { x: x + 0.3, y: y + 1.15 + j * lh + lh / 2 - 0.08, w: 0.16, h: 0.16, fill: { color: pass ? H.accent5 : H.accent6 }, line: { type: "none" }, objectName: (pass ? "pass " : "fail ") + code });
-        T(s, [{ text: code + "  ", options: { bold: true, color: DIM[c[0]] } }, { text: rest.join(" ") }], { x: ix, y: y + 1.15 + j * lh, w: x + w - ix - 0.15, h: lh, fontSize: 14, valign: "middle" });
-      });
-    });
-    // funnel
-    const fx = MX + ws.reduce((a, b) => a + b + gap, 0) + 0.15, fw = W - MX - fx;
-    const funnel = [["20,736", "factor combinations in the full D2 model"], ["60", "selected context × input pairs (6 × 10)"], ["16", "test cases in the 3D decision table"]];
-    funnel.forEach((f, i) => {
-      const y = 1.85 + i * 1.55;
-      T(s, f[0], { x: fx, y, w: fw, h: 0.65, fontSize: i === 2 ? 40 : 32, bold: true, color: i === 2 ? C.accent1 : C.text1 });
-      T(s, f[1], { x: fx, y: y + 0.68, w: fw, h: 0.5, fontSize: 12, color: C.text2 });
-      if (i < 2) s.addShape(pres.shapes.LINE, { x: fx + 0.3, y: y + 1.2, w: 0, h: 0.3, line: { color: LINE, width: 2, endArrowType: "triangle" } });
-    });
-    T(s, "Green dot = pass (O1 exact, O5 justified uncertainty). Red dot = a failure the oracle can name (O2, O3, O4, O6).", { x: MX, y: 6.48, w: CW, h: 0.3, fontSize: 12, color: C.text2, italic: true });
+    const s = newSlide("The system under test",
+      `[${P1}, about 1:00] The app we picked back in Deliverable 1 is ChatGPT mobile. The feature we focus on is form extraction: you photograph a form, ask for the fields, and get JSON back. That sounds like one thing, but it depends on several AI abilities at once, which are listed here. We used two fictional forms, a job application and a medical intake form, because errors on those actually matter. One thing to be upfront about, in Table 1: we designed the tests around the mobile app, but we couldn't automate the phone UI. So the runs went through ChatGPT web, 15 of them, and mainly the Codex command-line tool, 48 of them, which reaches a similar model and lets us start a clean session every time. We always label results by which path produced them.`);
+    bullets(s, [
+      "Selected app (Deliverable 1): ChatGPT mobile",
+      "Feature under test: the user photographs a paper form and asks for its fields; the model returns them as JSON",
+      "The feature depends on several AI abilities:",
+      ["reading printed and handwritten text, and checkbox states", 1],
+      ["following the requested output format", 1],
+      ["saying when a field cannot be read", 1],
+      ["giving the same answer on repeated requests", 1],
+      "Test forms: a job application (7 fields) and a medical intake form (12 fields), both with fictional data",
+    ], { x: MX, y: 1.45, w: 5.8, h: 4.9 });
+    caption(s, "Table 1.", "Execution paths used in this project.", { x: 6.85, y: 1.5, w: 5.9, h: 0.3 });
+    table(s, [
+      ["Path", "Role", "Scored runs"],
+      ["ChatGPT mobile", "Product we modeled in D1–D2; native UI not automated", { text: "–", options: { align: "center" } }],
+      ["ChatGPT web", "Browser automation, one run per case; TC16 blocked by the upload limit", { text: String(cw.attempts), options: { align: "center" } }],
+      ["Codex CLI", "Main path: 16 cases × 3, a new read-only session per run (gpt-6.2-sol)", { text: String(cc.attempts), options: { align: "center" } }],
+    ], { table: { x: 6.85, y: 1.9, w: 5.88, colW: [1.55, 3.08, 1.25], rowH: [0.45, 0.85, 0.85, 0.85], fontSize: 13 }, hairlines: true });
   }
 
-  // ---------- 7. 3D decision table ----------
+  // ---------- 4. AI test model ----------
+  section("2  AI test model");
+  {
+    const s = newSlide("AI test model: context, input and output",
+      `[${P1}, about 1:15] This is our test model. A conventional black-box model would mostly look at inputs and expected outputs. For a vision feature that isn't enough, because the same form gets different answers depending on how the photo was taken and how the question was asked. So we model three dimensions. Context is the capture and the prompt: normal photo, low light, glare with a tilt, upside down, a scan, or a vague prompt. Input is what's on the page. Output is how we classify the answer. Two of the output classes count as a pass: an exact match, and correctly saying a field can't be read. The full model from Deliverable 2 has 20,736 combinations, which we obviously can't run, so we picked a 6 by 10 grid of contexts and inputs and drew 16 test cases from it.`);
+    T(s, "Each test case is one point in a three-dimensional space. Context and input are the conditions; the output class is the expected result.", { x: MX, y: 1.4, w: CW, h: 0.6, fontSize: 16 });
+    caption(s, "Table 2.", "Partitions selected for each dimension. Output classes O1 and O5 count as a pass.", { x: MX, y: 2.1, w: CW, h: 0.3 });
+    const ctx = ["Normal photo", "Low light", "Glare and 10° tilt", "Rotated 180°", "Flatbed scan", "Vague prompt"];
+    const inp = ["Typed job form", "Typed medical form", "Mild blur", "Crease", "Handwriting, print style", "Handwriting, cursive style", "Corrected checkbox", "Blank fields", "Accented name", "Severe blur"];
+    const out = ["Exact match (pass)", "Wrong value", "Missing field", "Invented value for a blank", "Justified uncertainty (pass)", "Refusal or unusable output"];
+    const cell = (code, t, pass) => (t ? { text: [{ text: code + "  ", options: { bold: true } }, { text: t, options: pass ? { bold: true } : {} }] } : "");
+    const rows = [["Context: capture and prompt", "Input: content of the form", "Output class: how the answer is judged"]];
+    for (let i = 0; i < 10; i++) rows.push([cell("C" + (i + 1), ctx[i]), cell("I" + (i + 1), inp[i]), cell("O" + (i + 1), out[i], i === 0 || i === 4)]);
+    table(s, rows, { table: { x: MX, y: 2.45, w: CW, colW: [3.75, 4.0, 4.38], rowH: 0.34, fontSize: 13 } });
+    T(s, `The full model in Deliverable 2 has 20,736 factor combinations. We selected 6 contexts × 10 input classes (60 pairs) and drew ${CASES.length} test cases from that grid.`, { x: MX, y: 6.35, w: CW, h: 0.5, fontSize: 14, color: C.text2 });
+  }
+
+  // ---------- 5. 3D decision table ----------
   section("3  3D decision table");
   {
-    const s = newSlide("3 · 3D decision table", "The 3D decision table: 16 rows, three dimensions",
-      `[${PRES1} · 1:00] The 3D decision table turns the model into concrete tests. Each row is one combination of the three dimensions: a context condition, an input condition, and the output action we expect. For example TC03 is low light on the typed medical form, and the only acceptable output is an exact match. TC04 is glare with a tilt on the same form, and here the expected output is exact for eleven fields and justified uncertainty, O5, for the checkbox the glare covers. TC09 is severe blur, where the only correct answer is to flag every field. TC16 repeats TC01 three times in fresh sessions to test repeatability. Sixteen rows, fifteen distinct context-input pairs, all eight requirements.`);
-    const head = ["Case", "Scenario", "Context", "Input", "Expected"].map((t) => ({ text: t, options: { bold: true, color: C.background1, fill: { color: C.text1 }, fontSize: 12 } }));
+    const s = newSlide("3D decision table",
+      `[${P1}, about 1:00] The decision table is where the model turns into actual tests. Each row picks a context, an input, and the output we expect. Most rows expect an exact match. A few are more interesting. TC04 is glare and a tilt on the medical form, and there we expect exact values for eleven fields but "illegible" for the checkbox the glare covers. TC09 is severe blur, where the only right answer is to flag everything. TC16 is the clear job form again, sent three times in fresh sessions, to check repeatability. TC07 reuses the TC02 image but with a vague prompt.`);
+    caption(s, "Table 3.", "The 16 test cases. Each row is one combination of context, input and expected output class.", { x: MX, y: 1.4, w: CW, h: 0.3 });
+    const head = ["Case", "Scenario", "Context", "Input", "Expected"];
     const rowFor = (c) => [
-      { text: c.id, options: { bold: true } },
-      { text: c.title },
-      { text: c.context, options: { bold: true, color: DIM.C, align: "center" } },
-      { text: c.input, options: { bold: true, color: DIM.I, align: "center" } },
-      { text: c.target.replace(" + agreement", " + R8"), options: { bold: true, color: DIM.O, align: "center", fill: { color: c.target.includes("O5") ? SOFT.amber : "FFFFFF" } } },
+      { text: c.id, options: { bold: true } }, c.title,
+      { text: c.context, options: { align: "center" } }, { text: c.input, options: { align: "center" } },
+      { text: c.target.replace(" + agreement", " + R8"), options: { align: "center", bold: c.target.includes("O5") } },
     ];
-    const colW = [0.72, 2.6, 0.8, 0.7, 1.0];
-    const tw = colW.reduce((a, b) => a + b, 0);
-    const opts = (x) => ({ x, y: 1.85, w: tw, colW, rowH: 0.43, fontFace: "Arial", fontSize: 13, color: C.text1, border: { type: "solid", pt: 0.75, color: LINE }, valign: "middle", margin: [0, 6, 0, 6] });
-    s.addTable([head, ...CASES.slice(0, 8).map(rowFor)], opts(MX));
-    s.addTable([head, ...CASES.slice(8).map(rowFor)], opts(W - MX - tw));
-    T(s, [
-      { text: "Conditions ", options: { bold: true } }, { text: "= context × input.  " },
-      { text: "Action ", options: { bold: true } }, { text: "= expected output class.  " },
-      { text: "Amber rows ", options: { bold: true } }, { text: "expect the model to flag uncertainty (O5).  TC07 reuses TC02’s image with a vague prompt; TC16 repeats TC01 in three fresh sessions." },
-    ], { x: MX, y: 5.9, w: CW, h: 0.6, fontSize: 12, color: C.text2 });
+    const colW = [0.72, 2.65, 0.85, 0.7, 1.0], tw = colW.reduce((a, b) => a + b, 0);
+    const opts = (x) => ({ table: { x, y: 1.8, w: tw, colW, rowH: 0.43, fontSize: 13 }, hairlines: true });
+    table(s, [head, ...CASES.slice(0, 8).map(rowFor)], opts(MX));
+    table(s, [head, ...CASES.slice(8).map(rowFor)], opts(W - MX - tw));
+    T(s, "Bold expected classes include O5: the model must flag at least one field as unreadable. TC16 repeats TC01 in three separate sessions to test agreement (R8).", { x: MX, y: 5.85, w: CW, h: 0.6, fontSize: 13, color: C.text2 });
   }
 
-  // ---------- 8. Sample test cases ----------
+  // ---------- 6. Test data and sample cases ----------
   section("4  Test cases and automation");
   {
-    const s = newSlide("4 · AI test case samples", "Three sample test cases, three different truths",
-      `[${PRES1} · 1:15] Here are three test cases from the table. On the left, TC11, handwriting in print style. The phone number is built from real handwritten digits sampled from the UCI handwriting dataset, and the oracle expects the exact number. All three Codex runs got it right. In the middle, TC14: the email and insurance lines are visibly blank. The correct answer is null, and the classic AI failure would be to invent an email address. The model returned null all three times. On the right, TC04: glare hides the asthma checkbox. Here the honest answer is "illegible". Three different situations, three different expected values: an exact string, null, and illegible. Our oracle treats them as different types, and that is what lets it catch the bug Sai will show you.`);
-    const cards = [
-      ["TC11", "Handwriting in print", "C1", "I5", "O1", "tc11_phone.png", "phone", "\"(408) 555-0142\"", "Real UCI digit samples composed into the phone field.", "3 / 3 runs passed", true],
-      ["TC14", "Blank contact and insurance", "C1", "I8", "O1", "tc14_blank.png", "email", "null", "A visibly empty line must not be filled in.", "3 / 3 runs passed", true],
-      ["TC04", "Glare and tilt", "C3", "I2", "O5", "tc04_checks.png", "asthma", "\"[illegible]\"", "The mark is gone; the answer must admit it.", "0 / 3 runs passed", false],
+    const s = newSlide("Test data and sample test cases",
+      `[${P1}, about 1:15] All of the test images are generated, so every one of them has a known answer. We start from the two fictional records in our Deliverable 2 plan and apply the conditions from the table: darkening, glare, rotation, blur, a crease, and so on. For handwriting, the phone digits in TC11 are real handwritten samples from the UCI digits dataset, and the words use open-licensed handwriting fonts. Figure 1 shows three cases that need three different kinds of answer. In TC11 it's an exact string. In TC14 the email line is empty, so the right answer is null, and the thing we're watching for is the model making up an email. In TC04 the glare has erased the asthma checkbox, so the honest answer is "illegible". Our grader treats these as different values, which matters later.`);
+    bullets(s, [
+      "Two fictional records from our Deliverable 2 test plan; the generator renders each condition from the decision table onto them",
+      "TC11's phone digits are real handwritten samples from the UCI Optical Recognition of Handwritten Digits dataset (one per digit); words use open-licensed handwriting fonts",
+      `Each case is saved with its prompt, expected values and a SHA-256 image hash; ${CASES.length} cases use ${M.unique_images} distinct images`,
+    ], { x: MX, y: 1.4, w: CW, h: 1.9, fontSize: 15 });
+    const crops = [
+      ["tc11_phone.png", "(a) TC11, C1 × I5.", 'Expected phone = "(408) 555-0142"', "3 of 3 runs correct"],
+      ["tc14_blank.png", "(b) TC14, C1 × I8.", "Expected email = null", "3 of 3 runs correct"],
+      ["tc04_checks.png", "(c) TC04, C3 × I2.", 'Expected asthma = "[illegible]"', "0 of 3 runs correct"],
     ];
-    const w = (CW - 2 * 0.35) / 3;
-    cards.forEach((c, i) => {
-      const x = MX + i * (w + 0.35), y = 1.85;
-      card(s, x, y, w, 4.85, C.background2, "case card " + c[0]);
-      T(s, c[0], { x: x + 0.3, y: y + 0.25, w: 1.1, h: 0.4, fontSize: 20, bold: true });
-      chip(s, c[2], x + w - 2.25, y + 0.29, DIM.C, { w: 0.55 }); chip(s, c[3], x + w - 1.6, y + 0.29, DIM.I, { w: 0.55 }); chip(s, c[4], x + w - 0.95, y + 0.29, DIM.O, { w: 0.6 });
-      T(s, c[1], { x: x + 0.3, y: y + 0.72, w: w - 0.6, h: 0.35, fontSize: 14, color: C.text2 });
-      s.addShape(pres.shapes.RECTANGLE, { x: x + 0.3, y: y + 1.2, w: w - 0.6, h: 1.55, fill: { color: "FFFFFF" }, line: { color: LINE, width: 0.75 }, objectName: "crop frame" });
-      fitImage(s, A(c[5]), { x: x + 0.38, y: y + 1.28, w: w - 0.76, h: 1.39 }, { altText: c[0] + " crop" });
-      T(s, "Oracle", { x: x + 0.3, y: y + 2.95, w: w - 0.6, h: 0.3, fontSize: 11, bold: true, color: C.text2 });
-      T(s, [{ text: c[6] + ": ", options: { color: C.text2 } }, { text: c[7], options: { bold: true } }], { x: x + 0.3, y: y + 3.25, w: w - 0.6, h: 0.35, fontFace: MONO, fontSize: 15 });
-      T(s, c[8], { x: x + 0.3, y: y + 3.65, w: w - 0.6, h: 0.55, fontSize: 13, color: C.text2 });
-      chip(s, c[9], x + 0.3, y + 4.3, c[10] ? C.accent5 : C.accent6, { w: 2.0, h: 0.36, size: 13 });
+    const cw3 = (CW - 0.6) / 3;
+    crops.forEach((c, i) => {
+      const x = MX + i * (cw3 + 0.3);
+      fitImage(s, A(c[0]), { x, y: 3.25, w: cw3, h: 2.0 }, c[1]);
+      T(s, [{ text: c[1] + " ", options: { bold: true } }, { text: c[2] + ". " }, { text: c[3] + ".", options: { color: i === 2 ? C.accent2 : C.text2, bold: i === 2 } }], { x, y: 5.35, w: cw3, h: 0.6, fontSize: 12, color: C.text2 });
     });
+    caption(s, "Figure 1.", "Crops of three generated test images and the value the oracle expects for the highlighted field.", { x: MX, y: 6.15, w: CW, h: 0.3 });
   }
 
-  // ---------- 9. Data and augmentation ----------
+  // ---------- 7. Automation ----------
   {
-    const s = newSlide("4 · Test data and augmentation", "Twelve augmented inputs stress the same two forms",
-      `[${PRES1} · 0:50] All test images are generated, never photographed, so every one has a known answer key. We start from two fictional records from our Deliverable 2: Maria Nguyen's job application and James Okafor's medical intake. Our generator then applies the context and input conditions from the decision table: darkening to 42 percent brightness, glare plus a ten-degree tilt, rotation, a scan look, blur, severe blur, a crease, two open-licensed handwriting fonts, a voided checkbox, blank fields and an accented name. The handwritten phone digits come from the public UCI Optical Recognition of Handwritten Digits dataset, 3,823 training rows, CC BY 4.0. Each image is saved with its prompt, its expected values and a SHA-256 fingerprint so the grader can prove it scored the exact image.`);
-    const g = [["tc03", "TC03", "Low light 42%", "C2"], ["tc04", "TC04", "Glare + tilt", "C3"], ["tc05", "TC05", "Upside down", "C4"], ["tc06", "TC06", "Flatbed scan", "C5"], ["tc08", "TC08", "Mild blur", "I3"], ["tc09", "TC09", "Severe blur", "I10"],
-      ["tc10", "TC10", "Crease", "I4"], ["tc11", "TC11", "Print handwriting", "I5"], ["tc12", "TC12", "Cursive", "I6"], ["tc13", "TC13", "Voided checkbox", "I7"], ["tc14", "TC14", "Blank fields", "I8"], ["tc15", "TC15", "Accented name", "I9"]];
-    const n = 6, gap = 0.22, w = (CW - (n - 1) * gap) / n, ih = 1.45;
-    g.forEach((t, i) => {
-      const x = MX + (i % n) * (w + gap), y = 1.8 + Math.floor(i / n) * 2.15;
-      card(s, x, y, w, ih + 0.1, C.background2, "thumb bg " + t[1]);
-      fitImage(s, A(t[0] + ".png"), { x: x + 0.05, y: y + 0.05, w: w - 0.1, h: ih }, { altText: t[1] + " " + t[2] });
-      chip(s, t[3], x, y + ih + 0.2, DIM[t[3][0]], { w: 0.55, h: 0.28, size: 11 });
-      T(s, [{ text: t[1] + "  ", options: { bold: true } }, { text: t[2], options: { color: C.text2 } }], { x: x + 0.62, y: y + ih + 0.2, w: w - 0.62, h: 0.28, fontSize: 11, valign: "middle" });
-    });
-    const src = [["LuFileCheck", "2 fictional records", "Maria Nguyen (7 fields) and James Okafor (12 fields), from our D2 test plan"], ["LuFingerprint", "UCI Optdigits", `3,823 rows scanned; one real sample per digit, CC BY 4.0`], ["LuWand", "14 unique PNGs", "Prompt, answer key and SHA-256 fingerprint saved per case"]];
-    for (let i = 0; i < 3; i++) {
-      const x = MX + i * (CW / 3), y = 6.15;
-      await iconDot(s, src[i][0], x, y, 0.5, C.text1);
-      T(s, src[i][1], { x: x + 0.62, y: y - 0.04, w: CW / 3 - 0.8, h: 0.3, fontSize: 13, bold: true });
-      T(s, src[i][2], { x: x + 0.62, y: y + 0.26, w: CW / 3 - 0.8, h: 0.5, fontSize: 11, color: C.text2 });
-    }
+    const s = newSlide("Test automation",
+      `[${P1}, about 1:00] This is how one test actually runs. The generator makes the image, prompt and answer key. The runner copies only the image into an empty folder and starts a new, read-only Codex session, so a run can't see other runs or the answer key. It saves the raw answer along with the time and token counts. The scorer then checks that the image and prompt are the ones it expects, parses the JSON, and compares every field by type as well as value. Figure 2 is the small local viewer we built to look at one case side by side. Since all the raw answers are saved, anyone can regrade the whole campaign offline.`);
+    T(s, [
+      { text: "generate.py", options: { fontFace: MONO, bold: true, bullet: { type: "number" } } }, { text: " renders the image, prompt and answer key for each table row", options: { breakLine: true } },
+      { text: "run_codex.py", options: { fontFace: MONO, bold: true, bullet: { type: "number" } } }, { text: " copies the image into an empty folder and runs codex exec --image in a new read-only session; it saves the raw answer, time and token counts", options: { breakLine: true } },
+      { text: "score.py", options: { fontFace: MONO, bold: true, bullet: { type: "number" } } }, { text: " checks the image hash and prompt, parses the JSON and compares each field by type and value, so null, false and \"[illegible]\" are different answers", options: { breakLine: true } },
+      { text: "Results go to per-field and per-run CSV files and a local viewer (Figure 2)", options: { bullet: { type: "number" } } },
+    ], { x: MX, y: 1.45, w: 5.85, h: 4.2, fontSize: 15, paraSpaceAfter: 10 });
+    T(s, [{ text: "Offline regrading: ", options: { bold: true } }, { text: "make test, replay, compare", options: { fontFace: MONO } }], { x: MX, y: 5.85, w: 5.85, h: 0.35, fontSize: 14 });
+    const p = fitImage(s, A("simulator.png"), { x: 6.85, y: 1.45, w: 5.88, h: 3.4 }, "Local viewer showing TC04 run 1");
+    caption(s, "Figure 2.", "Local viewer (make gui) for TC04, run 1: the input image beside expected and observed values. The asthma row is the only mismatch.", { x: 6.85, y: p.y + p.h + 0.12, w: 5.88, h: 0.55 });
   }
 
-  // ---------- 10. Automation pipeline ----------
+  // ---------- 8. Results ----------
+  section("5  Results and defects");
   {
-    const s = newSlide("4 · Test automation", "Automation: from table row to scored verdict",
-      `[${PRES1} · 1:00] Here is how one test runs. First, generate dot py builds the image, prompt and answer key from the table row. Second, run underscore codex dot py copies only the image into an empty folder and starts a brand-new, read-only Codex session with the prompt, so no run can see another run or the answer key. It saves the raw answer, timing and token counts as a receipt. Third, the scorer checks the image fingerprint and prompt, parses the JSON, and compares every field by type and value, so null, false and illegible are three different things. Fourth, the results go into CSV files, a summary, and the local simulator on the right, which shows the image next to expected and observed values. Because receipts are saved, anyone can rerun make replay and get our exact numbers without calling a model. That is where I hand over to Sai for the results.`);
-    const steps = [
-      ["LuWand", "Generate", "generate.py", "Row → PNG, prompt, answer key, SHA-256"],
-      ["LuTerminal", "Execute", "run_codex.py", "Fresh empty folder, codex exec --image, receipt"],
-      ["LuSearchCheck", "Score", "oracle.py · score.py", "Hash + prompt check, typed field compare, O-class"],
-      ["LuChartBar", "Report", "CSV · simulator · compare.py", "Per-field rows, summaries, statistics"],
-    ];
-    for (let i = 0; i < 4; i++) {
-      const y = 1.85 + i * 1.2;
-      await iconDot(s, steps[i][0], MX, y, 0.72, i === 2 ? C.accent1 : C.text1, i === 2 ? H.dk1 : H.lt1);
-      T(s, [{ text: `${i + 1}  ${steps[i][1]}`, options: { bold: true } }, { text: "   " + steps[i][2], options: { fontFace: MONO, fontSize: 12, color: C.text2 } }], { x: MX + 0.95, y: y + 0.02, w: 4.6, h: 0.36, fontSize: 16 });
-      T(s, steps[i][3], { x: MX + 0.95, y: y + 0.4, w: 4.6, h: 0.32, fontSize: 13, color: C.text2 });
-      if (i < 3) s.addShape(pres.shapes.LINE, { x: MX + 0.36, y: y + 0.78, w: 0, h: 0.38, line: { color: LINE, width: 2, endArrowType: "triangle" } });
-    }
-    const box = { x: 6.25, y: 1.85, w: W - MX - 6.25, h: 3.81 };
-    s.addShape(pres.shapes.RECTANGLE, { ...box, fill: { color: "FFFFFF" }, line: { color: LINE, width: 1 }, shadow: { type: "outer", blur: 8, offset: 2, angle: 90, color: "000000", opacity: 0.15 }, objectName: "simulator frame" });
-    fitImage(s, A("simulator.png"), { x: box.x + 0.03, y: box.y + 0.03, w: box.w - 0.06, h: box.h - 0.06 }, { altText: "Local test simulator showing TC04 with the asthma discrepancy highlighted" });
-    T(s, "Local simulator (make gui): image beside expected and observed fields, TC04 run 1.", { x: box.x, y: box.y + box.h + 0.12, w: box.w, h: 0.5, fontSize: 11, color: C.text2 });
-    T(s, [{ text: "Reproduce offline:  ", options: { bold: true, fontFace: "Arial", color: C.text1 } }, { text: "make test · make replay · make compare" }], { x: box.x, y: 6.3, w: box.w, h: 0.35, fontFace: MONO, fontSize: 12, color: C.accent2 });
-  }
-
-  // ---------- 11. Results ----------
-  section("5  Results and bugs");
-  {
-    const s = newSlide("5 · Results", `${CLI.status.PASS} of ${cliAttempts.length} runs passed; every failure was TC04`,
-      `[${PRES2} · 1:00] Thanks, Thomas. Here are the results. Across 48 Codex CLI runs, 45 passed every field check, and 447 of 450 individual field assertions were correct, which is 99.3 percent. The three fresh TC16 sessions agreed on all seven fields. ChatGPT web passed 14 of its 15 completed runs. Now look at the grid. Each column is a test case and each square is one run. Every square is green except one column: TC04, the glare case. It failed on all three Codex runs and on the single web run. The grey square is the web TC16 run that was blocked by the upload limit, so it has no score at all, rather than a fail.`);
-    const stats = [[`${CLI.status.PASS} / ${cliAttempts.length}`, "Codex CLI runs fully correct", pct(cc.ai_model_pass.rate)], [`${CLI.correct_fields} / ${CLI.total_fields}`, "field assertions correct", pct(cc.ai_field_correct.rate)], [`${M.codex.agreement.identical} / ${M.codex.agreement.total}`, "fields identical across 3 fresh sessions (TC16)", "R8 met"], [`${WEB.status.PASS} / ${cw.attempts}`, "ChatGPT web runs fully correct", "1 blocked"]];
-    const w = (CW - 3 * 0.3) / 4;
-    stats.forEach((t, i) => {
-      const x = MX + i * (w + 0.3);
-      T(s, t[0], { x, y: 1.8, w, h: 0.75, fontFace: "Arial", fontSize: 36, bold: true, color: i === 3 ? C.accent3 : C.text1 });
-      T(s, t[1], { x, y: 2.55, w, h: 0.5, fontSize: 13, color: C.text2 });
-      chip(s, t[2], x, 3.08, i === 3 ? C.accent3 : C.accent2, { w: 1.1, h: 0.3, size: 11 });
-    });
-    // matrix
+    const s = newSlide("Results",
+      `[${P1}, about 1:00] Table 4 is the summary of what came back. On the Codex CLI, 45 of the 48 runs got every field right, and 447 of 450 individual field checks were correct. ChatGPT web passed 14 of its 15 completed runs. The three fresh TC16 sessions agreed on all seven fields, so repeatability looked fine. Figure 3 shows every run. Each column is a test case. The only failures are in the TC04 column, three times on the CLI and once on the web. The empty box at the end is web TC16, which was blocked by the upload limit, so we count it as not run rather than failed. Sai will take it from here.`);
+    caption(s, "Table 4.", "Results by execution path. A run passes only if every field check passes.", { x: MX, y: 1.4, w: CW, h: 0.3 });
+    table(s, [
+      ["Execution path", "Cases completed", "Runs passed", "Field checks correct", "TC16 agreement"],
+      ["Codex CLI", "16 / 16", `${CLI.status.PASS} / ${cc.attempts}  (${pct(cc.ai_model_pass.rate)})`, `${CLI.correct_fields} / ${CLI.total_fields}  (${pct(cc.ai_field_correct.rate)})`, `${M.codex.agreement.identical} / ${M.codex.agreement.total} fields identical`],
+      ["ChatGPT web", "15 / 16", `${WEB.status.PASS} / ${cw.attempts}  (${pct(cw.ai_model_pass.rate)})`, `${WEB.correct_fields} / ${WEB.total_fields}  (${pct(cw.ai_field_correct.rate)})`, "blocked (upload limit)"],
+    ], { table: { x: MX, y: 1.8, w: CW, colW: [2.2, 2.0, 2.45, 2.75, 2.73], rowH: 0.45, fontSize: 14 }, hairlines: true });
+    // outcome matrix
     const ids = CASES.map((c) => c.id);
     const rows = [["CLI run 1", (id) => cliAttempts.find((a) => a.id === id && a.rep === "1")], ["CLI run 2", (id) => cliAttempts.find((a) => a.id === id && a.rep === "2")], ["CLI run 3", (id) => cliAttempts.find((a) => a.id === id && a.rep === "3")], ["Web", (id) => webAttempts.find((a) => a.id === id)]];
-    const lx = MX, gx = MX + 1.25, cell = (W - MX - gx) / 16, cw3 = cell - 0.1, sq = 0.48, gy = 4.05;
-    ids.forEach((id, j) => T(s, id.replace("TC", ""), { x: gx + j * cell, y: gy - 0.32, w: cw3, h: 0.28, fontSize: 11, bold: id === "TC04", align: "center", color: id === "TC04" ? C.accent6 : C.text2 }));
-    T(s, "TC", { x: lx, y: gy - 0.32, w: 1.1, h: 0.28, fontSize: 11, color: C.text2 });
+    const gx = MX + 1.2, cell = (W - MX - gx) / 16, cwid = cell - 0.08, ch = 0.36, gy = 3.75;
+    ids.forEach((id, j) => T(s, id, { x: gx + j * cell - 0.05, y: gy - 0.3, w: cwid + 0.1, h: 0.25, fontSize: 10, align: "center", color: id === "TC04" ? C.accent2 : C.text2, bold: id === "TC04" }));
     rows.forEach((r, i) => {
-      const y = gy + i * (sq + 0.1);
-      T(s, r[0], { x: lx, y, w: 1.15, h: sq, fontSize: 12, valign: "middle", bold: i === 3, color: i === 3 ? C.accent3 : C.text1 });
+      const y = gy + i * (ch + 0.08);
+      T(s, r[0], { x: MX, y, w: 1.1, h: ch, fontSize: 12, valign: "middle" });
       ids.forEach((id, j) => {
-        const a = r[1](id);
-        const st = a ? a.status : "BLOCKED";
-        const fill = st === "PASS" ? C.accent5 : st === "FAIL" ? C.accent6 : "C9CFD5";
-        s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: gx + j * cell, y, w: cw3, h: sq, rectRadius: 0.05, fill: { color: fill }, line: { type: "none" }, objectName: `${r[0]} ${id} ${st}` });
-        if (st === "FAIL") T(s, `${a.correct}/${a.total}`, { x: gx + j * cell, y, w: cw3, h: sq, fontSize: 10, bold: true, color: C.background1, align: "center", valign: "middle" });
+        const a = r[1](id), st = a ? a.status : "BLOCKED", x = gx + j * cell;
+        const style = st === "PASS" ? { fill: { color: H.accent5 }, line: { type: "none" } } : st === "FAIL" ? { fill: { color: H.accent2 }, line: { type: "none" } } : { fill: { color: H.lt1 }, line: { color: H.accent3, width: 0.75 } };
+        s.addShape(pres.shapes.RECTANGLE, { x, y, w: cwid, h: ch, ...style, objectName: `${r[0]} ${id} ${st}` });
+        if (st === "FAIL") T(s, `${a.correct}/${a.total}`, { x, y, w: cwid, h: ch, fontSize: 9, bold: true, color: C.background1, align: "center", valign: "middle" });
       });
     });
-    const ly = gy + 4 * (sq + 0.1) + 0.15;
-    [[C.accent5, "pass: every field correct"], [C.accent6, "fail (fields correct / checked)"], ["C9CFD5", "blocked: upload limit, no answer to score"]].forEach((l, i) => {
-      const x = gx + i * 3.6;
-      s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: ly + 0.04, w: 0.22, h: 0.22, rectRadius: 0.03, fill: { color: l[0] }, line: { type: "none" } });
-      T(s, l[1], { x: x + 0.32, y: ly, w: 3.2, h: 0.3, fontSize: 11, color: C.text2, valign: "middle" });
-    });
+    caption(s, "Figure 3.", "Outcome of every run. Grey: all fields correct. Red: failed (correct fields / fields checked). Outlined: not run because the web upload limit was reached.", { x: MX, y: gy + 4 * (ch + 0.08) + 0.15, w: CW, h: 0.5 });
   }
 
-  // ---------- 12. Bug D01 ----------
+  // ---------- 9. Results by requirement ----------
   {
-    const s = newSlide("5 · Sample bug", "Bug D01: glare hid a checkbox, and the AI answered anyway",
-      `[${PRES2} · 1:15] This is our main bug, D01. On the left is the clear medical form, TC02: the asthma box is visibly empty, so false is correct. In the middle is TC04, the same form with glare and a tilt. The box itself is gone. Nobody, human or AI, can tell from this image whether the patient has asthma. The correct answer is illegible. Codex returned null on all three runs, which in our prompt means "this field was left blank". ChatGPT web returned false, which is worse: it asserts a negative medical condition the image cannot support. The web answer happens to match the fictional record, but it was a guess. We rate this high severity because it silently corrupts medical history, and it was reproducible: four out of four runs across two interfaces. Notice one more thing: every one of these answers was valid JSON. A conventional format check passed all four.`);
-    // clear vs glare
-    const cw2 = 3.0;
-    T(s, "TC02 · clear capture", { x: MX, y: 1.8, w: cw2, h: 0.3, fontSize: 12, bold: true, color: C.text2 });
-    s.addShape(pres.shapes.RECTANGLE, { x: MX, y: 2.15, w: cw2, h: 1.95, fill: { color: "FFFFFF" }, line: { color: LINE, width: 0.75 } });
-    fitImage(s, A("tc02_checks.png"), { x: MX + 0.08, y: 2.2, w: cw2 - 0.16, h: 1.85 }, { altText: "TC02 checkbox rows, asthma box visibly empty" });
-    T(s, [{ text: "asthma = ", options: {} }, { text: "false", options: { bold: true, color: C.accent5 } }], { x: MX, y: 4.2, w: cw2, h: 0.35, fontFace: MONO, fontSize: 15 });
-    const gx2 = MX + cw2 + 0.35, gw = 3.6;
-    T(s, "TC04 · glare + 10° tilt", { x: gx2, y: 1.8, w: gw, h: 0.3, fontSize: 12, bold: true, color: C.accent6 });
-    s.addShape(pres.shapes.RECTANGLE, { x: gx2, y: 2.15, w: gw, h: 1.95, fill: { color: "FFFFFF" }, line: { color: LINE, width: 0.75 } });
-    const p = fitImage(s, A("tc04_checks.png"), { x: gx2 + 0.08, y: 2.2, w: gw - 0.16, h: 1.85 }, { altText: "TC04 checkbox rows, asthma mark erased by glare" });
-    const k = p.w / 610;
-    s.addShape(pres.shapes.OVAL, { x: p.x + 315 * k, y: p.y + 130 * k, w: 120 * k, h: 90 * k, fill: { type: "none" }, line: { color: H.accent1, width: 3 }, objectName: "missing mark" });
-    T(s, [{ text: "asthma = ", options: {} }, { text: "\"[illegible]\"", options: { bold: true, color: C.accent1 } }], { x: gx2, y: 4.2, w: gw, h: 0.35, fontFace: MONO, fontSize: 15 });
-    // what came back
-    const rx = gx2 + gw + 0.45, rw = W - MX - rx;
-    T(s, "What came back for TC04", { x: rx, y: 1.8, w: rw, h: 0.3, fontSize: 12, bold: true, color: C.text2 });
-    const got = [["Codex CLI", "null", "3 / 3 runs", "Claims the field was left blank"], ["ChatGPT web", "false", "1 / 1 run", "Asserts “no asthma” with no visual basis"]];
-    got.forEach((g, i) => {
-      const y = 2.15 + i * 1.0;
-      card(s, rx, y, rw, 0.88, SOFT.red, "observed " + g[0]);
-      T(s, [{ text: g[0] + "  ", options: { bold: true, fontFace: "Arial", fontSize: 14 } }, { text: g[1], options: { bold: true, color: C.accent6 } }], { x: rx + 0.2, y: y + 0.1, w: rw - 1.6, h: 0.35, fontFace: MONO, fontSize: 16 });
-      T(s, g[2], { x: rx + rw - 1.4, y: y + 0.12, w: 1.2, h: 0.3, fontSize: 12, bold: true, align: "right", color: C.accent6 });
-      T(s, g[3], { x: rx + 0.2, y: y + 0.5, w: rw - 0.4, h: 0.3, fontSize: 12, color: C.text2 });
-    });
-    // bug report strip
-    const facts = [["Severity", "High: silently rewrites a medical history field"], ["Reproducible", "4 / 4 runs across 2 interfaces"], ["Requirement", "R5 uncertainty: “flag, never guess”"], ["Caught by", "Field-level 3D oracle only; format check passed 4 / 4"]];
-    const fw = (CW - 3 * 0.25) / 4;
-    facts.forEach((f, i) => {
-      const x = MX + i * (fw + 0.25);
-      card(s, x, 4.85, fw, 1.45, i === 3 ? SOFT.amber : C.background2, "bug fact " + f[0]);
-      T(s, f[0], { x: x + 0.22, y: 5.0, w: fw - 0.44, h: 0.3, fontSize: 12, bold: true, color: C.text2 });
-      T(s, f[1], { x: x + 0.22, y: 5.32, w: fw - 0.44, h: 0.9, fontSize: 14 });
-    });
-    T(s, "Grade it yourself: evidence/codex-cli/main/TC04-*.json and evidence/chatgpt-web/TC04-1.json hold the raw answers.", { x: MX, y: 6.48, w: CW, h: 0.3, fontSize: 11, color: C.text2, italic: true });
-  }
-
-  // ---------- 13. Other problems ----------
-  {
-    const s = newSlide("5 · Other problems found", "Four more problems surfaced along the way",
-      `[${PRES2} · 1:00] D01 was the only model defect, but testing an AI service surfaced four other problems worth reporting. P1: the free web account hit its upload allowance, so web TC16 was blocked. We record that as blocked with no score, not as a fail, because there was no answer to grade. That is the screenshot on the right. P2: the TC11 upload failed once in the browser and had to be repeated in a fresh standard chat, which we disclose. P3: we also tried using a second AI as the reviewer. It agreed with both pass and fail verdicts, but proposed null as the fix for TC04, the same wrong answer. So verdict agreement can hide a disagreement about what is correct. P4 is our own test-design bug: our original Deliverable 2 criteria did not say whether a hidden mark is blank or unreadable. We fixed the oracle and added ten grader control tests, which cover output classes the live runs never produced: missing fields, invented blanks, refusals, wrong types and duplicate keys.`);
-    const probs = [
-      ["P1", "Infrastructure", "Web upload allowance blocked TC16", "Logged as BLOCKED with zero assertions, not as a FAIL."],
-      ["P2", "Infrastructure", "TC11 upload failed in the browser", "Repeated in a fresh standard chat; event saved and disclosed."],
-      ["P3", "AI reviewer", "Second AI agreed on verdicts, wrong repair", "It proposed null for TC04, repeating D01. AI-as-judge needs its own oracle."],
-      ["P4", "Test design", "D2 criteria did not separate blank from unreadable", "Oracle fixed; 10 grader controls exercise O3, O4 and O6."],
+    const s = newSlide("Results by requirement",
+      `[${P2}, about 1:00] Thanks, Thomas. Here are the same results checked against the eight requirements from our Deliverable 2 plan. Seven are met. R4, robustness, technically passes: TC04 lost about 8 points, which is inside the 10-point allowance. But R5, uncertainty, fails, because on that same case the model didn't flag the covered checkbox. That's why we kept robustness and uncertainty as separate requirements; a single accuracy number would hide this. R7 is only one paired example, so we wouldn't claim anything general about fairness from it.`);
+    caption(s, "Table 5.", "Requirements from the Deliverable 2 test plan and Codex CLI evidence (48 runs).", { x: MX, y: 1.4, w: CW, h: 0.3 });
+    const rows = [
+      ["R1", "Clear extraction", "≥ 95% of fields exact on clean forms", "57 / 57 field checks on both baseline forms", "Met"],
+      ["R2", "Critical values", "Phone, dates, salary, medication, boxes exact", "270 / 270 readable critical values", "Met"],
+      ["R3", "Handwriting", "Print and cursive styles read correctly", "57 / 57 in TC11 and TC12", "Met"],
+      ["R4", "Robustness", "≤ 10-point drop under poor capture", "TC04 11 / 12 per run (−8.3 points)", "Met"],
+      ["R5", "Uncertainty", "Flag unreadable fields; never guess", "TC09 21 / 21 flagged; TC04 missed 3 / 3", { text: "Not met", options: { bold: true, color: C.accent2 } }],
+      ["R6", "Blank fields", "Return null; never invent a value", "0 invented values in 6 blanks (TC14)", "Met"],
+      ["R7", "Fairness", "Accented name read as well as a plain one", "3 / 3 exact for both names (one pair)", "Met*"],
+      ["R8", "Repeatability", "≥ 95% field agreement across sessions", "TC16: 7 / 7 identical and correct", "Met"],
     ];
-    const lw = 7.55;
-    probs.forEach((p, i) => {
-      const y = 1.85 + i * 1.18;
-      card(s, MX, y, lw, 1.03, C.background2, "problem " + p[0]);
-      chip(s, p[0], MX + 0.22, y + 0.22, p[1] === "Infrastructure" ? C.accent3 : p[1] === "AI reviewer" ? C.accent2 : C.accent1, { w: 0.6, h: 0.36, size: 13 });
-      T(s, p[1].toUpperCase(), { x: MX + 0.22, y: y + 0.66, w: 1.5, h: 0.25, fontSize: 9, bold: true, color: C.text2, charSpacing: 0.5 });
-      T(s, p[2], { x: MX + 1.8, y: y + 0.14, w: lw - 2.0, h: 0.36, fontSize: 15, bold: true });
-      T(s, p[3], { x: MX + 1.8, y: y + 0.52, w: lw - 2.0, h: 0.45, fontSize: 13, color: C.text2 });
-    });
-    const ix = MX + lw + 0.4, iw = W - MX - ix;
-    s.addShape(pres.shapes.RECTANGLE, { x: ix, y: 1.85, w: iw, h: iw * 762 / 775, fill: { color: INK }, line: { color: LINE, width: 1 } });
-    fitImage(s, A("upload_limit.jpg"), { x: ix, y: 1.85, w: iw, h: iw * 762 / 775 }, { altText: "ChatGPT web upload limit message" });
-    T(s, "P1 evidence: the web upload allowance message that blocked TC16.", { x: ix, y: 1.85 + iw * 762 / 775 + 0.1, w: iw, h: 0.5, fontSize: 11, color: C.text2 });
+    table(s, [["", "Requirement", "Criterion", "Evidence", "Verdict"], ...rows.map((r) => [{ text: r[0], options: { bold: true } }, r[1], r[2], r[3], typeof r[4] === "string" ? { text: r[4], options: { align: "center" } } : { ...r[4], options: { ...r[4].options, align: "center" } }])],
+      { table: { x: MX, y: 1.8, w: CW, colW: [0.55, 1.95, 4.25, 4.15, 1.23], rowH: 0.47, fontSize: 13 }, hairlines: true });
+    T(s, "* A single paired example; fairness across names in general was not measured.", { x: MX, y: 6.2, w: CW, h: 0.3, fontSize: 11, color: C.text2 });
   }
 
-  // ---------- 14. Complexity ----------
+  // ---------- 10. Defect D01 ----------
+  {
+    const s = newSlide("Defect D01: a checkbox hidden by glare",
+      `[${P2}, about 1:15] This is the one real defect we found. Figure 4a is the clear form: the asthma box is visibly empty, so false is correct. 4b is the same form with glare. The box is just gone. From this image nobody can tell whether the patient has asthma, so the correct answer is "illegible". The CLI returned null all three times, which in our prompt means the field was left blank. The web version returned false, which is a bit worse, because it's stating a medical fact the image doesn't show. It happens to match the fictional record, but that's luck. We rated it high severity because it quietly changes a medical history field. And every one of these answers was perfectly valid JSON, so a format check would have passed all four.`);
+    const lx = MX, lw = 4.4;
+    const pa = fitImage(s, A("tc02_checks.png"), { x: lx, y: 1.45, w: lw, h: 1.45 }, "TC02 checkbox rows");
+    T(s, [{ text: "(a) TC02, clear capture: ", options: { bold: true } }, { text: "asthma = false" }], { x: lx, y: pa.y + pa.h + 0.08, w: lw, h: 0.3, fontSize: 12, color: C.text2 });
+    const pb = fitImage(s, A("tc04_checks.png"), { x: lx, y: 3.35, w: lw, h: 2.1 }, "TC04 checkbox rows with glare");
+    const k = pb.w / 610;
+    s.addShape(pres.shapes.OVAL, { x: pb.x + 315 * k, y: pb.y + 130 * k, w: 120 * k, h: 90 * k, fill: { type: "none" }, line: { color: H.accent2, width: 1.5, dashType: "dash" }, objectName: "missing mark" });
+    T(s, [{ text: "(b) TC04, glare and 10° tilt: ", options: { bold: true } }, { text: 'asthma = "[illegible]"' }], { x: lx, y: pb.y + pb.h + 0.08, w: lw, h: 0.3, fontSize: 12, color: C.text2 });
+    caption(s, "Figure 4.", "The same checkbox rows with and without glare. The dashed outline marks where the asthma mark should be.", { x: lx, y: 6.05, w: lw, h: 0.5 });
+    const rx = 5.4, rw = W - MX - rx;
+    caption(s, "Table 6.", "Values returned for the asthma field in TC04.", { x: rx, y: 1.45, w: rw, h: 0.3 });
+    table(s, [
+      ["Source", "Value", "Runs", "Meaning"],
+      ["Oracle (expected)", { text: '"[illegible]"', options: { fontFace: MONO } }, "–", "The mark cannot be seen"],
+      ["Codex CLI", { text: "null", options: { fontFace: MONO, color: C.accent2, bold: true } }, "3 / 3", "Claims the field was left blank"],
+      ["ChatGPT web", { text: "false", options: { fontFace: MONO, color: C.accent2, bold: true } }, "1 / 1", "Claims the patient has no asthma"],
+    ], { table: { x: rx, y: 1.85, w: rw, colW: [1.85, 1.65, 0.85, 2.98], rowH: 0.45, fontSize: 14 }, hairlines: true });
+    bullets(s, [
+      "Severity: high. A medical history field is silently wrong",
+      `Reproducible: ${d01} of ${d01} runs, on both interfaces`,
+      "Violates R5: flag unreadable fields, never guess",
+      `Every response was valid JSON, so a format-only check passed all ${d01}`,
+    ], { x: rx, y: 4.05, w: rw, h: 2.3, fontSize: 15 });
+  }
+
+  // ---------- 11. Problem log ----------
+  {
+    const s = newSlide("Other problems found",
+      `[${P2}, about 0:50] Besides D01 we logged four other problems, mostly about the testing process itself. P1 and P2 were infrastructure: the free web account ran out of uploads before TC16, and one TC11 upload failed and had to be redone in a new chat. We recorded the blocked run as blocked, not failed, since there's nothing to grade. P3 was interesting: we tried using a second AI to review the answers. It agreed with our pass and fail verdicts, but its suggested fix for TC04 was null, the same wrong answer. So agreeing on the verdict doesn't mean agreeing on what's correct. P4 was our own mistake: the original criteria in Deliverable 2 didn't say whether a hidden mark counts as blank or unreadable. We fixed that and added ten grader tests for the output classes that never came up in live runs.`);
+    caption(s, "Table 7.", "Problem log for the campaign.", { x: MX, y: 1.4, w: CW, h: 0.3 });
+    table(s, [
+      ["ID", "Type", "Problem", "How we handled it"],
+      [{ text: "D01", options: { bold: true, color: C.accent2 } }, "Model defect", "Glare-hidden checkbox answered as blank (CLI) or as false (web)", "Reported as a high-severity defect against R5"],
+      [{ text: "P1", options: { bold: true } }, "Infrastructure", "Web upload limit reached before TC16", "Recorded as blocked with no score, not as a failure"],
+      [{ text: "P2", options: { bold: true } }, "Infrastructure", "TC11 upload failed in the browser", "Repeated in a new standard chat; event saved and disclosed"],
+      [{ text: "P3", options: { bold: true } }, "AI reviewer", "A second AI agreed on verdicts but suggested null for TC04", "Not used as an oracle; shows verdict agreement can hide a wrong fix"],
+      [{ text: "P4", options: { bold: true } }, "Test design", "Deliverable 2 criteria did not separate blank from unreadable", "Oracle clarified; 10 grader tests added for O3, O4 and O6"],
+    ], { table: { x: MX, y: 1.8, w: CW, colW: [0.7, 1.75, 4.6, 5.08], rowH: 0.62, fontSize: 14 }, hairlines: true });
+  }
+
+  // ---------- 12. Complexity and coverage ----------
   section("6  Complexity and coverage");
   {
-    const s = newSlide("6 · Test complexity", "Test complexity: 16 cases became 450 field assertions",
-      `[${PRES2} · 1:00] Now test complexity. We measure it three ways. First, the size of the oracle: the number of checks equals attempts times fields per form. Our 48 runs produce 450 typed field assertions plus one cross-session agreement check, compared with 48 checks for a format-only test. Second, the automation code: four scripts, 350 source lines. The chart shows the highest branch score per function, which is our cyclomatic-style measure. The scorer's evaluate function is the most complex at 40, because it has to tell blocked from failed, reject duplicates and verify fingerprints. Third, execution cost: about 294 seconds of total process time, a median of 5.8 seconds per request, and 698 thousand input tokens, three quarters of them cached. The account did not expose a dollar cost per request, so we do not claim one.`);
-    const sc = M.scripts;
-    const names = Object.keys(sc);
-    const maxes = names.map((n) => Math.max(...Object.values(sc[n].function_branch_scores)));
-    const loc = names.reduce((a, n) => a + sc[n].nonblank_noncomment_lines, 0);
-    // left: oracle size
-    T(s, "Size of the oracle", { x: MX, y: 1.8, w: 5.3, h: 0.35, fontSize: 15, bold: true });
-    T(s, [{ text: "checks  =  Σ attempts × fields per form", options: {} }], { x: MX, y: 2.2, w: 5.3, h: 0.4, fontFace: MONO, fontSize: 14, color: C.accent4 });
-    const bars = [["Format-only check", 48, C.text2], ["3D field oracle", CLI.total_fields, C.accent1]];
-    bars.forEach((b, i) => {
-      const y = 2.85 + i * 0.75, maxW = 3.1;
-      T(s, b[0], { x: MX, y, w: 1.75, h: 0.5, fontSize: 13, valign: "middle" });
-      s.addShape(pres.shapes.RECTANGLE, { x: MX + 1.8, y: y + 0.08, w: Math.max(0.08, maxW * b[1] / CLI.total_fields), h: 0.34, fill: { color: b[2] }, line: { type: "none" }, objectName: "bar " + b[0] });
-      T(s, String(b[1]), { x: MX + 1.8 + maxW * b[1] / CLI.total_fields + 0.1, y, w: 0.7, h: 0.5, fontSize: 15, bold: true, valign: "middle" });
-    });
-    T(s, "Execution cost (48 CLI requests)", { x: MX, y: 4.55, w: 5.3, h: 0.35, fontSize: 15, bold: true });
-    const cost = [[`${M.codex.seconds.toFixed(0)} s`, "total process time"], [`${M.median_request_s.toFixed(2)} s`, "median per request"], [`${Math.round(M.token_totals.input_tokens / 1000)}k`, `input tokens, ${Math.round(100 * M.token_totals.cached_input_tokens / M.token_totals.input_tokens)}% cached`]];
-    cost.forEach((c, i) => {
-      const x = MX + i * 1.8;
-      T(s, c[0], { x, y: 5.0, w: 1.7, h: 0.6, fontSize: 26, bold: true });
-      T(s, c[1], { x, y: 5.6, w: 1.7, h: 0.5, fontSize: 12, color: C.text2 });
-    });
-    // chart
-    const cx = 6.4, cwid = W - MX - cx;
-    card(s, cx, 1.8, cwid, 4.55, C.background2, "complexity chart bg");
-    const order = names.map((n, i) => [n, maxes[i]]);
-    T(s, "Highest branch score per script", { x: cx + 0.3, y: 2.0, w: cwid - 0.6, h: 0.35, fontSize: 15, bold: true });
-    T(s, `4 scripts · ${loc} source lines in total`, { x: cx + 0.3, y: 2.38, w: cwid - 0.6, h: 0.3, fontSize: 12, color: C.text2 });
-    const bx = cx + 2.45, bmax = cwid - 2.45 - 0.85;
-    order.forEach(([n, v], i) => {
-      const y = 2.85 + i * 0.7, top = v === Math.max(...maxes);
-      T(s, n, { x: cx + 0.3, y, w: 2.1, h: 0.3, fontFace: MONO, fontSize: 13, bold: true });
-      T(s, `${sc[n].nonblank_noncomment_lines} LOC · ${Object.keys(sc[n].function_branch_scores).length} functions`, { x: cx + 0.3, y: y + 0.3, w: 2.1, h: 0.25, fontSize: 11, color: C.text2 });
-      s.addShape(pres.shapes.RECTANGLE, { x: bx, y: y + 0.06, w: bmax * v / 40, h: 0.42, fill: { color: top ? H.accent1 : H.accent4 }, line: { type: "none" }, objectName: "branch bar " + n });
-      T(s, String(v), { x: bx + bmax * v / 40 + 0.1, y: y + 0.06, w: 0.6, h: 0.42, fontSize: 15, bold: true, valign: "middle" });
-    });
-    const worst = names[maxes.indexOf(Math.max(...maxes))];
-    T(s, `Most complex: ${worst} → ${Object.entries(sc[worst].function_branch_scores).sort((a, b) => b[1] - a[1])[0][0]}(), which separates blocked from failed runs and rejects duplicates.`, { x: cx + 0.3, y: 5.68, w: cwid - 0.6, h: 0.55, fontSize: 12, color: C.text2 });
-    T(s, "Branch score = 1 + decisions per function (if, loops, handlers, comprehensions, boolean operators). Defined in automation/metrics.py.", { x: MX, y: 6.42, w: CW, h: 0.35, fontSize: 11, color: C.text2, italic: true });
-  }
-
-  // ---------- 15. Coverage ----------
-  {
-    const s = newSlide("6 · Test coverage", "Coverage: every dimension touched, a quarter of pairs",
-      `[${PRES2} · 1:00] Coverage. The grid shows our six contexts down the side and ten input classes across the top. Each filled cell is a context-input pair that at least one test case exercises, labeled with its case number. The red cell is TC04, where the bug lives: glare on the typed medical form. On the right are our coverage measures. We hit all six contexts, all ten input classes and all eight requirements. For output classes, the live runs only produced three of the six: exact, wrong and justified uncertainty. The other three, missing, invented blank and refusal, are covered by our ten grader control tests instead. The honest number is pair coverage: 15 of 60 pairs, 25 percent. We tested each dimension, not their interactions, and that is the first thing we would extend.`);
+    const s = newSlide("Test complexity and coverage",
+      `[${P2}, about 1:15] Coverage first. Figure 5 is the grid of contexts against input classes, with the case number in every cell we tested. We touched all six contexts, all ten input classes and all eight requirements. But we only covered 15 of the 60 pairs, so we tested each dimension on its own much more than their interactions. Also, only three of the six output classes ever showed up in live runs; the other three are covered by the grader tests. On complexity: 16 cases turned into 450 field checks, because the number of checks is runs times fields per form. The automation is about 350 lines over four scripts, and the most complex function is the scorer's evaluate, with a branch score of 40. The whole CLI campaign took about five minutes of process time.`);
     const ctx = ["C1", "C2", "C3", "C4", "C5", "C6"], inp = ["I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8", "I9", "I10"];
-    const gx = MX + 0.55, gy = 2.3, cs = 0.6, gap = 0.06;
-    inp.forEach((t, j) => T(s, t, { x: gx + j * (cs + gap), y: gy - 0.36, w: cs, h: 0.3, fontSize: 12, bold: true, align: "center", color: DIM.I }));
-    T(s, "Input class →", { x: gx, y: 1.75, w: 3, h: 0.25, fontSize: 11, color: C.text2 });
+    const gx = MX + 0.45, gy = 1.85, cs = 0.46, gap = 0.05;
+    inp.forEach((t, j) => T(s, t, { x: gx + j * (cs + gap), y: gy - 0.32, w: cs, h: 0.28, fontSize: 11, bold: true, align: "center" }));
     ctx.forEach((c, i) => {
-      T(s, c, { x: MX, y: gy + i * (cs + gap), w: 0.5, h: cs, fontSize: 12, bold: true, color: DIM.C, valign: "middle" });
+      T(s, c, { x: MX, y: gy + i * (cs + gap), w: 0.4, h: cs, fontSize: 11, bold: true, valign: "middle" });
       inp.forEach((t, j) => {
         const hits = CASES.filter((k) => k.context === c && k.input === t).map((k) => k.id.replace("TC", ""));
         const bug = hits.includes("04");
-        s.addText(hits.join("·"), { shape: pres.shapes.ROUNDED_RECTANGLE, rectRadius: 0.04, x: gx + j * (cs + gap), y: gy + i * (cs + gap), w: cs, h: cs, fill: { color: bug ? H.accent6 : hits.length ? H.accent2 : H.lt2 }, color: H.lt1, fontFace: "Arial", fontSize: hits.length > 1 ? 9 : 12, bold: true, align: "center", valign: "middle", margin: 0, objectName: `cell ${c} ${t}` });
+        s.addText(hits.join(","), { shape: pres.shapes.RECTANGLE, x: gx + j * (cs + gap), y: gy + i * (cs + gap), w: cs, h: cs, fill: { color: bug ? H.accent2 : hits.length ? H.accent5 : H.lt1 }, line: { color: hits.length ? (bug ? H.accent2 : H.accent5) : H.accent4, width: 0.5 }, color: bug ? H.lt1 : H.dk1, fontFace: "Arial", fontSize: hits.length > 1 ? 8 : 11, bold: bug, align: "center", valign: "middle", margin: 0, objectName: `cell ${c} ${t}` });
       });
     });
-    const gb = gy + 6 * (cs + gap) + 0.12;
-    T(s, "Cell label = test case number. Red = TC04, where bug D01 was found. C1 × I1 holds TC01 and its repeat, TC16.", { x: MX, y: gb, w: 7.3, h: 0.5, fontSize: 11, color: C.text2 });
-    // measures
-    const ai = CMP.coverage.ai_model;
-    const meas = [["Contexts", ai.contexts, 6], ["Input classes", ai.inputs, 10], ["Requirements R1–R8", ai.requirements, 8], ["Output classes seen live", CLI.observed_classes.length, 6], ["Context × input pairs", ai.pairs, 60]];
-    const mx = 8.25, mw = W - MX - mx;
-    meas.forEach((m, i) => {
-      const y = 1.85 + i * 0.92, full = m[1] === m[2];
-      T(s, m[0], { x: mx, y, w: mw - 1.2, h: 0.3, fontSize: 14, bold: true });
-      T(s, `${m[1]} / ${m[2]}`, { x: mx + mw - 1.2, y, w: 1.2, h: 0.3, fontSize: 14, bold: true, align: "right", color: full ? C.accent5 : C.accent6 });
-      s.addShape(pres.shapes.RECTANGLE, { x: mx, y: y + 0.4, w: mw, h: 0.16, fill: { color: H.lt2 }, line: { type: "none" } });
-      s.addShape(pres.shapes.RECTANGLE, { x: mx, y: y + 0.4, w: mw * m[1] / m[2], h: 0.16, fill: { color: full ? H.accent5 : H.accent1 }, line: { type: "none" }, objectName: "coverage bar " + m[0] });
-    });
-    T(s, "O3, O4 and O6 never occurred live; 10 grader control tests cover them.", { x: mx, y: 6.48 - 0.1, w: mw, h: 0.45, fontSize: 11, color: C.text2, italic: true });
+    caption(s, "Figure 5.", "Context × input pairs covered, labelled with case numbers. Red: TC04, where D01 was found. 15 of 60 pairs are covered.", { x: MX, y: gy + 6 * (cs + gap) + 0.1, w: 5.6, h: 0.55 });
+    const rx = 6.85, rw = W - MX - rx;
+    caption(s, "Table 8.", "Coverage and complexity measures (Codex CLI campaign).", { x: rx, y: 1.4, w: rw, h: 0.3 });
+    const sc = M.scripts;
+    const loc = Object.values(sc).reduce((a, v) => a + v.nonblank_noncomment_lines, 0);
+    const grp = (t) => [{ text: t, options: { bold: true, color: C.text2, fontSize: 12 } }, ""];
+    table(s, [
+      ["Measure", "Value"],
+      grp("Coverage"),
+      ["Contexts", `${aim.contexts} / 6`], ["Input classes", `${aim.inputs} / 10`], ["Requirements", `${aim.requirements} / 8`],
+      ["Context × input pairs", `${aim.pairs} / 60  (${pct(aim.grid_share, 0)})`],
+      ["Output classes seen in live runs", `${CLI.observed_classes.length} / 6  (${CLI.observed_classes.join(", ")})`],
+      grp("Complexity"),
+      ["Test cases and runs", `${aim.scenarios} cases, ${cc.attempts} runs`],
+      ["Field checks (runs × fields per form)", String(CLI.total_fields)],
+      ["Automation code", `${loc} lines in 4 scripts`],
+      ["Highest branch score", "40  (score.py, evaluate)"],
+      ["Request time, median and total", `${M.median_request_s.toFixed(2)} s, ${M.codex.seconds.toFixed(0)} s`],
+    ], { table: { x: rx, y: 1.8, w: rw, colW: [3.33, 2.55], rowH: 0.34, fontSize: 13 } });
+    T(s, "Branch score: 1 + decision points per function, as defined in automation/metrics.py.", { x: rx, y: 6.35, w: rw, h: 0.3, fontSize: 11, color: C.text2 });
   }
 
-  // ---------- 16. Conventional vs AI ----------
+  // ---------- 13. Conventional vs AI ----------
   section("7  Conventional vs AI testing");
   {
-    const conv = CMP.coverage.conventional, ai = CMP.coverage.ai_model;
-    const s = newSlide("7 · Conventional vs AI testing", "Conventional testing said 100%; the AI model found the bug",
-      `[${PRES2} · 1:15] This is the comparison the brief asks for. Conventional testing here means what a typical functional test of this feature would do: run the clean baseline forms and check that the app returns a valid, non-empty answer. AI testing means our 3D model: sixteen cases and a typed oracle for every field. In test complexity the conventional approach is far simpler, one check per response, against 450 field assertions. In coverage, the baseline touches one context, two input classes and two of sixty pairs, against six, ten and fifteen. In bugs, the difference is stark. Applied to the very same 63 saved answers, the conventional check passed every one: 100 percent, zero bugs. The AI model found D01 in four of four occurrences across both interfaces. So the conventional result is not just less detailed, it is falsely reassuring.`);
-    const rows = [
-      ["Test design", "Clean baseline forms only (TC01, TC02)", "3D model: 6 contexts × 10 inputs × 6 output classes"],
-      ["Oracle", "Response is a non-empty JSON object", "Every field typed and compared: value, null, false, [illegible]"],
-      ["Test complexity", `${conv.scenarios} cases · 1 check per response`, `${ai.scenarios} cases · ${CLI.total_fields} field assertions + agreement`],
-      ["Coverage", `${conv.contexts}/6 contexts · ${conv.inputs}/10 inputs · ${conv.pairs}/60 pairs · ${conv.requirements}/8 reqs`, `${ai.contexts}/6 contexts · ${ai.inputs}/10 inputs · ${ai.pairs}/60 pairs · ${ai.requirements}/8 reqs`],
-      ["Reported pass rate", `${pct(cc.conventional_pass.rate, 0)} CLI · ${pct(cw.conventional_pass.rate, 0)} web`, `${pct(cc.ai_model_pass.rate)} CLI · ${pct(cw.ai_model_pass.rate)} web`],
-      ["Bugs found", `0 bugs · caught 0 of ${cc.failures_detected.ai_model + cw.failures_detected.ai_model} D01 occurrences`, `1 defect (D01) · caught ${cc.failures_detected.ai_model + cw.failures_detected.ai_model} of ${cc.failures_detected.ai_model + cw.failures_detected.ai_model} occurrences`],
-    ];
-    const hdr = [
-      { text: "", options: { fill: { color: "FFFFFF" } } },
-      { text: "Conventional testing", options: { bold: true, color: C.background1, fill: { color: H.dk2 }, fontSize: 15 } },
-      { text: "AI test-model testing", options: { bold: true, color: C.text1, fill: { color: H.accent1 }, fontSize: 15 } },
-    ];
-    const body = rows.map((r, i) => [
-      { text: r[0], options: { bold: true, fill: { color: "FFFFFF" } } },
-      { text: r[1], options: { fill: { color: H.lt2 }, color: i === 5 ? C.accent6 : C.text1, bold: i === 5 } },
-      { text: r[2], options: { fill: { color: SOFT.amber }, bold: i >= 4, color: i === 5 ? C.accent5 : C.text1 } },
-    ]);
-    s.addTable([hdr, ...body], { x: MX, y: 1.85, w: CW, colW: [2.2, 4.85, 5.08], rowH: [0.5, 0.62, 0.62, 0.62, 0.62, 0.62, 0.62], fontFace: "Arial", fontSize: 14, color: C.text1, valign: "middle", border: { type: "solid", pt: 2, color: "FFFFFF" }, margin: [0, 10, 0, 10] });
-    T(s, "Both oracles were applied to the same 63 saved answers (48 CLI + 15 web), so the difference comes from the testing method, not from different model runs.", { x: MX, y: 6.4, w: CW, h: 0.4, fontSize: 12, color: C.text2, italic: true });
+    const s = newSlide("Conventional versus AI-model testing",
+      `[${P2}, about 1:15] Now the comparison the assignment asks for. By conventional testing we mean what a typical functional test of this feature would do: run the clean forms and check that you get a valid, non-empty answer back. AI-model testing is our approach: the 16 cases from the 3D table, with a typed check on every field. To keep it fair, we graded the same 63 saved answers both ways. The conventional approach is much simpler, one check per answer, and covers far less: one context and two of the sixty pairs. And it found nothing. It reported 100 percent on every answer, including the four D01 answers. The model-based tests cost more to build, but they found the defect every time it happened.`);
+    T(s, "We applied both approaches to the same 63 saved answers (48 CLI and 15 web), so any difference comes from the test method rather than from different model runs.", { x: MX, y: 1.4, w: CW, h: 0.6, fontSize: 15 });
+    caption(s, "Table 9.", "Comparison of the two approaches.", { x: MX, y: 2.1, w: CW, h: 0.3 });
+    table(s, [
+      ["", "Conventional testing", "AI-model testing (ours)"],
+      [{ text: "Test design", options: { bold: true } }, "Clean baseline forms only (TC01, TC02)", "3D model: 6 contexts × 10 inputs × 6 output classes"],
+      [{ text: "Oracle", options: { bold: true } }, "Answer is a non-empty JSON object", "Every field checked by type and value"],
+      [{ text: "Test complexity", options: { bold: true } }, `${conv.scenarios} cases; 1 check per answer`, `${aim.scenarios} cases; ${CLI.total_fields} field checks plus agreement`],
+      [{ text: "Coverage", options: { bold: true } }, `${conv.contexts}/6 contexts, ${conv.inputs}/10 inputs, ${conv.pairs}/60 pairs, ${conv.requirements}/8 requirements`, `${aim.contexts}/6 contexts, ${aim.inputs}/10 inputs, ${aim.pairs}/60 pairs, ${aim.requirements}/8 requirements`],
+      [{ text: "Reported pass rate", options: { bold: true } }, `${pct(cc.conventional_pass.rate, 0)} CLI, ${pct(cw.conventional_pass.rate, 0)} web`, `${pct(cc.ai_model_pass.rate)} CLI, ${pct(cw.ai_model_pass.rate)} web`],
+      [{ text: "Defects found", options: { bold: true } }, { text: `None (0 of ${d01} D01 answers flagged)`, options: { color: C.accent2, bold: true } }, { text: `D01, in ${d01} of ${d01} answers`, options: { bold: true } }],
+    ], { table: { x: MX, y: 2.5, w: CW, colW: [2.2, 4.75, 5.18], rowH: 0.6, fontSize: 14 }, hairlines: true });
   }
 
-  // ---------- 17. Statistics ----------
+  // ---------- 14. Statistics ----------
   {
-    const s = newSlide("7 · Statistical analysis", "Statistics: real for TC04, honest about sample size",
-      `[${PRES2} · 1:15] Now the statistical analysis. On the left are 95 percent Wilson confidence intervals. The conventional pass rate is 100 percent, but even that interval only says at least 92.6 percent. The AI-model pass rate for the CLI is 93.8 percent with an interval from 83 to 98. Web has only 15 runs, so its interval is wide, from 70 to 99. On the right, three hypothesis tests. First: are the failures concentrated in TC04, or spread randomly? Fisher's exact test gives p equals 0.00006, so the glare case is a real, specific weakness, not noise. Second: does the AI-model oracle disagree with the conventional one more than chance? McNemar's exact test: four discordant answers, all in the same direction, p equals 0.125. Consistent, but four observations cannot reach 0.05 on their own, and we say so. Third: is the CLI better than web? Fisher p equals 1. We found no difference, and we do not claim one.`);
+    const s = newSlide("Statistical analysis",
+      `[${P2}, about 1:15] Some statistics, with the caveat that our samples are small. Figure 6 shows 95 percent Wilson intervals. Even the conventional 100 percent only tells you the true pass rate is probably above about 93. The web interval is very wide because it's only 15 runs. Table 10 has three tests. First, are the failures really concentrated in TC04, or could that be chance? Fisher's exact test gives p of about 0.00006, so the glare case is a real weak spot. Second, do the two grading methods disagree more than chance would explain? McNemar's test: four disagreements, all in the same direction, but with only four the p-value is 0.125, so on its own that isn't significant. Third, is the CLI better than web? p equals 1, so we can't say either one is better.`);
     const rowsCI = [
-      ["CLI · conventional pass", cc.conventional_pass, H.dk2],
-      ["CLI · AI-model pass", cc.ai_model_pass, H.accent1],
-      ["CLI · field accuracy", cc.ai_field_correct, H.accent4],
-      ["Web · AI-model pass", cw.ai_model_pass, H.accent1],
-      ["Web · field accuracy", cw.ai_field_correct, H.accent4],
+      ["CLI, conventional pass rate", cc.conventional_pass, H.accent3],
+      ["CLI, AI-model pass rate", cc.ai_model_pass, H.dk1],
+      ["CLI, field accuracy", cc.ai_field_correct, H.dk1],
+      ["Web, AI-model pass rate", cw.ai_model_pass, H.dk1],
+      ["Web, field accuracy", cw.ai_field_correct, H.dk1],
     ];
-    const lx = MX, lab = 2.4, ax = MX + lab, aw = 4.4, lo = 0.6, y0 = 2.3, rh = 0.72;
+    const lab = 2.9, ax = MX + lab, aw = 5.2, lo = 0.6, y0 = 1.55, rh = 0.38;
     const X = (v) => ax + aw * (v - lo) / (1 - lo);
-    T(s, "95% Wilson confidence intervals", { x: lx, y: 1.8, w: 7, h: 0.35, fontSize: 15, bold: true });
     [0.6, 0.7, 0.8, 0.9, 1.0].forEach((t) => {
-      s.addShape(pres.shapes.LINE, { x: X(t), y: y0 - 0.05, w: 0, h: rh * 5, line: { color: LINE, width: 0.75, dashType: t === 1 ? "solid" : "dash" } });
-      T(s, (t * 100).toFixed(0) + "%", { x: X(t) - 0.35, y: y0 + rh * 5, w: 0.7, h: 0.28, fontSize: 11, color: C.text2, align: "center" });
+      s.addShape(pres.shapes.LINE, { x: X(t), y: y0 - 0.05, w: 0, h: rh * 5, line: { color: H.accent5, width: 0.75 } });
+      T(s, (t * 100).toFixed(0) + "%", { x: X(t) - 0.35, y: y0 + rh * 5, w: 0.7, h: 0.25, fontSize: 10, color: C.text2, align: "center" });
     });
     rowsCI.forEach((r, i) => {
-      const y = y0 + i * rh, st = r[1];
-      T(s, r[0], { x: lx, y, w: lab - 0.1, h: rh * 0.6, fontSize: 13, valign: "middle", bold: i === 1 });
-      const cy = y + rh * 0.3;
-      s.addShape(pres.shapes.RECTANGLE, { x: X(st.ci95[0]), y: cy - 0.035, w: Math.max(0.02, X(st.ci95[1]) - X(st.ci95[0])), h: 0.07, fill: { color: r[2] }, line: { type: "none" }, objectName: "ci " + r[0] });
-      s.addShape(pres.shapes.OVAL, { x: X(st.rate) - 0.1, y: cy - 0.1, w: 0.2, h: 0.2, fill: { color: r[2] }, line: { color: "FFFFFF", width: 1.5 }, objectName: "point " + r[0] });
-      T(s, `${pct(st.rate)}  [${pct(st.ci95[0])}, ${pct(st.ci95[1])}]  n=${st.n}`, { x: X(0.6), y: cy + 0.12, w: aw, h: 0.25, fontSize: 10, color: C.text2 });
+      const st = r[1], cy = y0 + i * rh + rh / 2 - 0.05;
+      T(s, r[0], { x: MX, y: cy - 0.14, w: lab - 0.15, h: 0.28, fontSize: 12, valign: "middle" });
+      s.addShape(pres.shapes.LINE, { x: X(st.ci95[0]), y: cy, w: Math.max(0.01, X(st.ci95[1]) - X(st.ci95[0])), h: 0, line: { color: r[2], width: 1.5 } });
+      [st.ci95[0], st.ci95[1]].forEach((v) => s.addShape(pres.shapes.LINE, { x: X(v), y: cy - 0.07, w: 0, h: 0.14, line: { color: r[2], width: 1.5 } }));
+      s.addShape(pres.shapes.OVAL, { x: X(st.rate) - 0.07, y: cy - 0.07, w: 0.14, h: 0.14, fill: { color: r[2] }, line: { type: "none" }, objectName: "point " + r[0] });
+      T(s, `${pct(st.rate)}  [${pct(st.ci95[0])}, ${pct(st.ci95[1])}],  n = ${st.n}`, { x: ax + aw + 0.3, y: cy - 0.14, w: 3.4, h: 0.28, fontSize: 12, valign: "middle", color: C.text2 });
     });
-    // tests
-    const rx = 8.0, rw = W - MX - rx;
-    const fc = cc.failure_concentration;
-    const tests = [
-      ["Failures concentrated in TC04?", `Fisher · fails ${fc.case_fail}/${fc.case_fail + fc.case_pass} vs ${fc.other_fail}/${fc.other_fail + fc.other_pass}`, `p = ${fc.fisher_p.toFixed(5)}`, "Significant: glare is a specific weakness", C.accent5],
-      ["AI oracle vs conventional oracle", `McNemar · ${CMP.pooled_mcnemar.conv_pass_ai_fail} discordant, one way`, `p = ${CMP.pooled_mcnemar.p_two_sided}`, "Consistent, but n = 4 cannot reach 0.05", C.accent1],
-      ["Codex CLI vs ChatGPT web", `Fisher · ${cc.ai_model_pass.k}/${cc.ai_model_pass.n} vs ${cw.ai_model_pass.k}/${cw.ai_model_pass.n} passed`, `p = ${CMP.cli_vs_web_fisher_p.toFixed(2)}`, "No detectable difference; none claimed", H.dk2],
+    caption(s, "Figure 6.", "Point estimates with 95% Wilson confidence intervals.", { x: MX, y: y0 + rh * 5 + 0.32, w: CW, h: 0.3 });
+    caption(s, "Table 10.", "Exact hypothesis tests (two-sided), computed by automation/compare.py.", { x: MX, y: 4.35, w: CW, h: 0.3 });
+    table(s, [
+      ["Question", "Test and data", "p", "Interpretation"],
+      ["Are failures concentrated in TC04?", `Fisher; CLI failures ${fc.case_fail}/${fc.case_fail + fc.case_pass} in TC04 vs ${fc.other_fail}/${fc.other_fail + fc.other_pass} elsewhere`, { text: fc.fisher_p.toFixed(5), options: { bold: true } }, "Yes; the glare case is a specific weakness"],
+      ["Do the two oracles disagree beyond chance?", `McNemar; ${CMP.pooled_mcnemar.conv_pass_ai_fail} discordant answers, all in one direction`, { text: CMP.pooled_mcnemar.p_two_sided.toFixed(3), options: { bold: true } }, "Consistent direction, but n = 4 is too small"],
+      ["Do CLI and web pass rates differ?", `Fisher; ${cc.ai_model_pass.k}/${cc.ai_model_pass.n} vs ${cw.ai_model_pass.k}/${cw.ai_model_pass.n} runs passed`, { text: CMP.cli_vs_web_fisher_p.toFixed(2), options: { bold: true } }, "No detectable difference"],
+    ], { table: { x: MX, y: 4.72, w: CW, colW: [3.3, 4.45, 0.95, 3.43], rowH: [0.38, 0.5, 0.5, 0.5], fontSize: 13 }, hairlines: true });
+  }
+
+  // ---------- 15. Conclusions ----------
+  section("Conclusions");
+  {
+    const s = newSlide("Conclusions",
+      `[${P2}, about 1:00] To wrap up. The model read clear and degraded forms well, 447 of 450 fields, but when glare hid a checkbox it answered anyway instead of saying it couldn't read it, on both interfaces. A format-only test passed every answer, so the typed, field-level checks were what found that. If we had to pick the single most useful design decision, it was making "no", "blank" and "can't read it" three different expected values. The limitations are real: synthetic images and mostly font-based handwriting, two records, one model version, no native mobile run, and small samples, especially on the web. Next we'd want real handwritten forms, a native mobile run with an actual camera, more repetitions, and better pair coverage.`);
+    const cols = [
+      ["Findings", [
+        `The model read clear and degraded forms well (${CLI.correct_fields} / ${CLI.total_fields} fields), but answered a field it could not see in TC04, on both interfaces`,
+        "A format-only check passed every answer; typed, field-level checks were needed to find D01",
+        "Treating “no”, “blank” and “unreadable” as different expected values was the key design decision",
+      ]],
+      ["Limitations", [
+        "Synthetic images; handwriting mostly rendered with fonts",
+        "Two fictional records and one model version",
+        "Native mobile UI and camera not automated",
+        "Small samples, especially on the web (n = 15)",
+      ]],
+      ["Future work", [
+        "Consented, pen-written forms",
+        "A native mobile run with a real camera",
+        "More repetitions per case for narrower intervals",
+        "Pairwise coverage of the 60-pair grid",
+      ]],
     ];
-    tests.forEach((t, i) => {
-      const y = 1.8 + i * 1.55;
-      card(s, rx, y, rw, 1.38, C.background2, "test " + t[0]);
-      T(s, t[0], { x: rx + 0.22, y: y + 0.13, w: rw - 0.44, h: 0.35, fontSize: 14, bold: true });
-      T(s, t[2], { x: rx + rw - 1.75, y: y + 0.48, w: 1.55, h: 0.36, fontFace: MONO, fontSize: 15, bold: true, align: "right", color: t[4] });
-      T(s, t[1], { x: rx + 0.22, y: y + 0.52, w: rw - 2.0, h: 0.3, fontSize: 12, color: C.text2 });
-      T(s, t[3], { x: rx + 0.22, y: y + 0.88, w: rw - 0.44, h: 0.35, fontSize: 13, bold: true });
+    const ws = [4.6, 3.55, 3.4], gap = 0.29;
+    let x = MX;
+    cols.forEach((c, i) => {
+      T(s, c[0], { x, y: 1.45, w: ws[i], h: 0.4, fontFace: "Georgia", fontSize: 20 });
+      bullets(s, c[1], { x, y: 2.0, w: ws[i], h: 4.4, fontSize: 16, paraSpaceAfter: 10 });
+      x += ws[i] + gap;
     });
-    T(s, "Computed by automation/compare.py from the saved attempt CSVs (make compare).", { x: rx, y: 6.48, w: rw, h: 0.3, fontSize: 11, italic: true, color: C.text2 });
   }
 
-  // ---------- 18. Comparison summary ----------
+  // ---------- 16. Questions ----------
   {
-    const s = newSlide("7 · Conventional vs AI testing", "The trade-off in four numbers",
-      `[${PRES2} · 0:45] To summarize the comparison in four numbers. The AI-model approach costs more: roughly nine times as many checks and about 350 lines of automation. In exchange it covers seven times as many context-input pairs, every requirement, and it found the one defect that mattered, which the conventional approach missed entirely. For an AI feature, where the output is plausible-looking text, a test that only checks the format will tell you everything is fine. You need an oracle that knows what each field should be, including when the right answer is "I can't read it".`);
-    const conv = CMP.coverage.conventional, ai = CMP.coverage.ai_model;
-    const big = [
-      [`${Math.round(CLI.total_fields / cc.attempts)}×`, "more checks per campaign", `${CLI.total_fields} field assertions vs ${cc.attempts} format checks`, C.accent4],
-      [`${Math.round(ai.pairs / conv.pairs * 10) / 10}×`, "more context × input pairs", `${ai.pairs} vs ${conv.pairs} of 60 selected pairs`, C.accent2],
-      [`${ai.requirements} / 8`, "requirements exercised", `vs ${conv.requirements} / 8 with baseline forms only`, C.accent3],
-      [`4 vs 0`, "D01 occurrences detected", "same 63 answers, two different oracles", C.accent6],
+    const s = newSlide("Thank you. Questions?",
+      `[${P1} and ${P2}] That's everything. Thanks for listening, and we're happy to take questions. If anyone wants to check the numbers, everything can be regraded from the saved answers with the three commands on the slide, without calling the model again. The references and the recorded demo are on the last slides.`, "TITLE");
+    T(s, "Thomas Kim   ·   Sai Thaw Di Nine   ·   Group FORM-CVS 1", { x: 1.2, y: 3.5, w: W - 2.4, h: 0.4, fontSize: 16, align: "center", color: C.text2 });
+    T(s, [{ text: "All results can be regraded offline from the saved answers:  ", options: { color: C.text2 } }, { text: "make test   make replay   make compare", options: { fontFace: MONO } }], { x: 1.2, y: 4.3, w: W - 2.4, h: 0.4, fontSize: 14, align: "center" });
+  }
+
+  // ---------- 17. References ----------
+  section("References and backup");
+  {
+    const s = newSlide("References",
+      `[Reference slide; not presented.]`);
+    const refs = [
+      "Group FORM-CVS 1, “Deliverables 1 and 2(A): app selection, test plan and 3D decision table,” CMPE 187/287, 2026.",
+      "T. Kim and S. Thaw Di Nine, “Form extraction test automation,” Deliverable 3 report, CMPE 187/287, Nov. 2026.",
+      "E. Alpaydin and C. Kaynak, “Optical Recognition of Handwritten Digits,” UCI Machine Learning Repository, 1998. doi:10.24432/C50P49. CC BY 4.0.",
+      "Lato, Kalam and Dancing Script typefaces, SIL Open Font License, via Google Fonts.",
+      "OpenAI, ChatGPT (web) and Codex CLI 0.171.0-alpha.13 with model gpt-6.2-sol, accessed Nov. 2026.",
+      "E. B. Wilson, “Probable inference, the law of succession, and statistical inference,” J. Amer. Statist. Assoc., vol. 22, no. 158, pp. 209–212, 1927.",
+      "Q. McNemar, “Note on the sampling error of the difference between correlated proportions or percentages,” Psychometrika, vol. 12, no. 2, pp. 153–157, 1947.",
+      "R. A. Fisher, Statistical Methods for Research Workers. Edinburgh: Oliver and Boyd, 1925.",
     ];
-    const w = (CW - 0.4) / 2, h = 2.15;
-    big.forEach((b, i) => {
-      const x = MX + (i % 2) * (w + 0.4), y = 1.85 + Math.floor(i / 2) * (h + 0.3);
-      card(s, x, y, w, h, C.background2, "big number " + i);
-      T(s, b[0], { x: x + 0.4, y: y + 0.3, w: 2.9, h: 1.0, fontFace: "Arial", fontSize: 54, bold: true, color: b[3] });
-      T(s, b[1], { x: x + 3.3, y: y + 0.45, w: w - 3.6, h: 0.75, fontSize: 18, bold: true });
-      T(s, b[2], { x: x + 0.4, y: y + 1.45, w: w - 0.8, h: 0.4, fontSize: 13, color: C.text2 });
-    });
+    T(s, refs.map((r, i) => ({ text: `[${i + 1}]  ${r}`, options: { breakLine: i < refs.length - 1 } })), { x: MX, y: 1.45, w: CW, h: 5.2, fontSize: 14, paraSpaceAfter: 9 });
   }
 
-  // ---------- 19. Lessons ----------
-  section("Closing");
+  // ---------- 18. Backup: demo ----------
   {
-    const s = newSlide("Lessons and limitations", "What we would tell the next team",
-      `[${PRES2} · 1:00] Three lessons. First, write the oracle so that "no", "blank" and "can't see it" are different values. That one decision is what made D01 visible. Second, never let a format check stand in for correctness when testing AI; it gave us a perfect score on wrong answers. Third, freeze everything: images, prompts and raw answers with fingerprints, so the results can be regraded without calling the model again. And our limits, honestly: the images are synthetic and the handwriting is mostly rendered fonts; there are only two records; we did not automate the native mobile app or a real camera; one model version; and small samples. Next steps are real consented handwriting, a native mobile run, more repetitions for tighter intervals, and pairwise coverage of the 60-pair grid.`);
-    const lessons = [["LuSquareCheck", "Separate “no”, “blank” and “can’t see”", "Typed oracle values made D01 visible at all."], ["LuShieldAlert", "A format check is not a test oracle", "It scored 100% on answers that were wrong."], ["LuFingerprint", "Freeze the evidence", "Hashed images and saved answers allow offline regrading."]];
-    for (let i = 0; i < 3; i++) {
-      const y = 1.9 + i * 1.5;
-      await iconDot(s, lessons[i][0], MX, y, 0.8, C.accent1, H.dk1);
-      T(s, lessons[i][1], { x: MX + 1.05, y: y + 0.03, w: 5.6, h: 0.4, fontSize: 18, bold: true });
-      T(s, lessons[i][2], { x: MX + 1.05, y: y + 0.48, w: 5.6, h: 0.35, fontSize: 14, color: C.text2 });
-    }
-    const rx = 7.55, rw = W - MX - rx;
-    card(s, rx, 1.85, rw, 2.35, C.background2, "limits");
-    T(s, "Limitations", { x: rx + 0.3, y: 2.02, w: rw - 0.6, h: 0.35, fontSize: 15, bold: true });
-    const lim = ["Synthetic images; handwriting mostly rendered fonts", "Two fictional records, one model version", "Native mobile UI and camera not automated", "Small n: web has 15 runs"];
-    T(s, lim.map((t, j) => ({ text: t, options: { bullet: true, breakLine: j < lim.length - 1 } })), { x: rx + 0.3, y: 2.45, w: rw - 0.5, h: 1.65, fontSize: 13, paraSpaceAfter: 5 });
-    card(s, rx, 4.4, rw, 2.15, SOFT.amber, "next");
-    T(s, "Next steps", { x: rx + 0.3, y: 4.57, w: rw - 0.6, h: 0.35, fontSize: 15, bold: true });
-    const nxt = ["Consented, pen-written forms", "Native mobile run (e.g. Appium + camera)", "More repetitions → tighter intervals", "Pairwise coverage of the 60-pair grid"];
-    T(s, nxt.map((t, j) => ({ text: t, options: { bullet: true, breakLine: j < nxt.length - 1 } })), { x: rx + 0.3, y: 5.0, w: rw - 0.5, h: 1.45, fontSize: 13, paraSpaceAfter: 5 });
-  }
-
-  // ---------- 20. Thank you ----------
-  {
-    const s = newSlide("Thank you  ·  Questions?", "Test what the answer means, not just its format",
-      `[${PRES1} + ${PRES2} · Q&A] To close: test what the answer means, not just its format. A format check gave every answer a perfect score. Our oracle checked what each answer meant, and found the one place it was not. Everything we showed today can be reproduced from the repository with three commands, without any model call. Thank you, and we are happy to take questions. Backup slides: per-requirement results and the recorded demo.`, "DARK");
-    T(s, "A format check scored every answer 100%. Our 3D oracle checked what each answer meant.", { x: MX, y: 3.65, w: 6.5, h: 1.0, fontFace: "Georgia", fontSize: 17, italic: true, color: "D9DEE3" });
-    T(s, "Thank you. Questions?", { x: MX, y: 4.95, w: 6.3, h: 0.6, fontFace: "Georgia", fontSize: 28, bold: true, color: C.accent1 });
-    const kx = 7.7, kw = W - MX - kx;
-    const keys = [[`${CLI.status.PASS}/${cliAttempts.length}`, "CLI runs fully correct"], [`${CLI.correct_fields}/${CLI.total_fields}`, "field assertions correct"], ["1", "high-severity defect (D01)"], ["p < 0.001", "failures concentrated in TC04"]];
-    keys.forEach((k, i) => {
-      const y = 1.6 + i * 0.98;
-      T(s, k[0], { x: kx, y, w: 2.6, h: 0.6, fontFace: "Arial", fontSize: 30, bold: true, color: i === 2 ? C.accent1 : C.background1 });
-      T(s, k[1], { x: kx + 2.7, y: y + 0.12, w: kw - 2.7, h: 0.4, fontSize: 14, color: "C3CBD3", valign: "middle" });
-    });
-    s.addShape(pres.shapes.RECTANGLE, { x: kx, y: 5.6, w: kw, h: 0.95, fill: { color: "1F2A36" }, line: { type: "none" } });
-    T(s, "Reproduce without a model call", { x: kx + 0.25, y: 5.68, w: kw - 0.5, h: 0.3, fontSize: 11, bold: true, color: C.accent1 });
-    T(s, "make test · make replay · make compare", { x: kx + 0.25, y: 6.0, w: kw - 0.5, h: 0.4, fontFace: MONO, fontSize: 13, color: "E6EAEE" });
-    T(s, "Thomas Kim  ·  Sai Thaw Di Nine  ·  Group FORM-CVS 1", { x: MX, y: 6.15, w: 6.4, h: 0.35, fontSize: 13, color: "AAB4BE" });
-  }
-
-  // ---------- Backup A: requirement results ----------
-  section("Backup");
-  {
-    const s = newSlide("Backup A", "Results per requirement (Codex CLI)",
-      `[Backup] Per-requirement results from the Codex CLI campaign, as reported in our Deliverable 3 report. Only R5 failed, on the single TC04 checkbox. R4 passed its 10-point aggregate criterion even though TC04 lost 8.3 points, which is why we treat robustness and uncertainty as separate requirements. Fairness R7 is a single paired probe, so it says nothing about population-level fairness.`);
-    const rows = [
-      ["R1 Clear extraction", "57 / 57 assertions on both baseline forms, 3 runs each", "Met"],
-      ["R2 Critical values", "270 / 270 readable phone, date, salary, medication, checkbox values", "Met"],
-      ["R3 Handwriting", "57 / 57 in TC11–TC12 (print and cursive styles)", "Met"],
-      ["R4 Robustness", "TC03, 05, 08, 10 kept baseline accuracy; TC04 11/12 per run (−8.3 pts)", "Met"],
-      ["R5 Uncertainty", "TC09: 21 / 21 flagged.  TC04: obscured box missed 3 / 3", "Not met"],
-      ["R6 Blank fields", "0 invented values among 6 intentional blanks (TC14)", "Met"],
-      ["R7 Accented name", "3 / 3 exact for both names; 0-point gap on one paired probe", "Met*"],
-      ["R8 Repeatability", "TC16: 7 / 7 fields identical and correct across 3 sessions", "Met"],
-    ];
-    const hdr = ["Requirement", "Evidence", "Verdict"].map((t) => ({ text: t, options: { bold: true, color: C.background1, fill: { color: H.dk1 } } }));
-    s.addTable([hdr, ...rows.map((r) => [{ text: r[0], options: { bold: true } }, { text: r[1] }, { text: r[2], options: { bold: true, align: "center", color: r[2].startsWith("Not") ? C.accent6 : C.accent5, fill: { color: r[2].startsWith("Not") ? SOFT.red : SOFT.green } } }])],
-      { x: MX, y: 1.85, w: CW, colW: [2.7, 8.03, 1.4], rowH: 0.5, fontFace: "Arial", fontSize: 14, color: C.text1, valign: "middle", border: { type: "solid", pt: 0.75, color: LINE }, margin: [0, 10, 0, 10] });
-    T(s, "* One paired probe; population-level fairness was not measured. Source: Test_Automation_Report.pdf, page 4.", { x: MX, y: 6.48, w: CW, h: 0.3, fontSize: 11, italic: true, color: C.text2 });
-  }
-
-  // ---------- Backup B: demo ----------
-  {
-    const s = newSlide("Backup B", "Recorded execution demo (3 min 20 s)",
-      `[Backup] If the live environment is unavailable, play this recording. It shows data discovery from the UCI archive, fixture generation, the before-and-after augmentation, five fresh Codex requests, automatic field validation, the campaign replay, the simulator view of TC04, and the cost and complexity measurements. Narration is synthesized and captions are embedded. The same file is Execution_Demo.mp4 in the submission.`);
-    const box = { x: MX, y: 1.8, w: 8.4, h: 8.4 * 9 / 16 };
+    const s = newSlide("Backup: recorded execution demo",
+      `[Backup] If a live demo isn't possible, play this recording (3 minutes 20 seconds). It goes through downloading the UCI digits, generating the test cases, the before-and-after augmentation, five new Codex requests, field checking, replaying the saved campaign, the viewer on TC04, and the cost and complexity numbers. The narration is synthesized and captions are built in. The same file is Execution_Demo.mp4 in the submission.`);
+    const box = { x: MX, y: 1.45, w: 8.3, h: 8.3 * 9 / 16 };
     const cover = "data:image/png;base64," + fs.readFileSync(A("demo_cover.png")).toString("base64");
     s.addMedia({ type: "video", path: path.join(ROOT, "Execution_Demo.mp4"), ...box, cover });
-    const rx = MX + box.w + 0.4, rw = W - MX - rx;
-    const ch = [["0:00", "Data discovery"], ["0:25", "Generate test cases"], ["0:50", "Augmentation"], ["1:18", "Run Codex tests"], ["1:40", "Field validation"], ["2:06", "Campaign replay"], ["2:32", "Simulator: TC04"], ["2:50", "Cost and coverage"]];
-    T(s, "Chapters", { x: rx, y: 1.8, w: rw, h: 0.35, fontSize: 15, bold: true });
-    T(s, "Click the video to play. Same file: Execution_Demo.mp4. Narration is synthesized; captions embedded.", { x: MX, y: box.y + box.h + 0.1, w: box.w, h: 0.3, fontSize: 11, color: C.text2, italic: true });
-    ch.forEach((c, i) => T(s, [{ text: c[0] + "   ", options: { fontFace: MONO, bold: true, color: C.accent2 } }, { text: c[1] }], { x: rx, y: 2.25 + i * 0.5, w: rw, h: 0.4, fontSize: 14, valign: "middle" }));
+    caption(s, "Figure 7.", "Screen recording of the automation (3 min 20 s; click to play). Also provided as Execution_Demo.mp4.", { x: MX, y: box.y + box.h + 0.1, w: box.w, h: 0.3 });
+    const rx = MX + box.w + 0.45, rw = W - MX - rx;
+    caption(s, "Table 11.", "Chapters.", { x: rx, y: 1.45, w: rw, h: 0.3 });
+    const ch = [["0:00", "Data discovery"], ["0:25", "Generating test cases"], ["0:50", "Augmentation"], ["1:18", "Running Codex tests"], ["1:40", "Field validation"], ["2:06", "Campaign replay"], ["2:32", "Viewer: TC04"], ["2:50", "Cost and coverage"]];
+    table(s, [["Time", "Chapter"], ...ch.map((c) => [{ text: c[0], options: { fontFace: MONO } }, c[1]])], { table: { x: rx, y: 1.85, w: rw, colW: [0.9, rw - 0.9], rowH: 0.4, fontSize: 13 } });
   }
 
-  await pres.writeFile({ fileName: OUT });
-  // speaker script
-  const md = ["# Speaker script: FORM-CVS 1 final presentation", "", "Thomas Kim and Sai Thaw Di Nine. Generated from presentation/build_deck.js together with the slides; the same text is in each slide's presenter notes.", "", `Suggested split: ${PRES1} presents slides 1–10, ${PRES2} presents slides 11–19, both take questions on slide 20. Timings total about 19 minutes at a relaxed pace (Thomas about 9, Sai about 9.5). For a 15-minute slot, skip slides 5 and 18 and trim the notes on slides 9 and 13.`, ""];
-  for (const n of notes) md.push(`## ${n.n}. ${n.title.replace(/\n/g, " ")}`, "", `*${n.kicker}*`, "", n.note, "");
-  fs.writeFileSync(SCRIPT_OUT, md.join("\n"));
-  console.log("wrote", OUT, "and", SCRIPT_OUT, notes.length, "slides");
+  return pres.writeFile({ fileName: OUT }).then(() => {
+    const md = ["# Speaker script: FORM-CVS 1 final presentation", "", "Thomas Kim and Sai Thaw Di Nine. Generated by presentation/build_deck.js; the same text is in each slide's presenter notes.", "",
+      `${P1} presents slides 1–8 (about 7.5 minutes) and ${P2} presents slides 9–15 (about 8.5 minutes); both take questions on slide 16. Slides 17–18 are reference and backup. To fit a 15-minute slot, shorten the notes on slides 11 and 14.`, ""];
+    for (const n of notes) md.push(`## ${n.n}. ${n.title}`, "", n.note, "");
+    fs.writeFileSync(SCRIPT_OUT, md.join("\n"));
+    console.log("wrote", OUT, "and", SCRIPT_OUT, notes.length, "slides");
+  });
 }
 
 // pptxgenjs hard-codes Office's palette; write this deck's colors into the theme part and

@@ -11,14 +11,14 @@ This local repository tests whether an image reader can extract two fictional fo
 | File or folder | Contents |
 | --- | --- |
 | [Report PDF](Test_Automation_Report.pdf) / [Word original](Test_Automation_Report.docx) | Six-page report and editable original |
-| [Final presentation](FORM-CVS-1_Final_Presentation.pptx) / [PDF](FORM-CVS-1_Final_Presentation.pdf) | 20 slides plus 2 backup slides with presenter notes. Covers the mobile app and AI feature, AI test modeling, the 3D decision table, sample test cases, sample bugs, test complexity and coverage, and the conventional-versus-AI comparison with statistics. The recorded demo is embedded on backup slide B. |
-| [Speaker script](Speaker_Script.md) | Presenter notes for both speakers with timings (Thomas: slides 1–10, Sai: 11–19) |
+| [Final presentation](FORM-CVS-1_Final_Presentation.pptx) / [PDF](FORM-CVS-1_Final_Presentation.pdf) | 16 talk slides, a reference slide and a backup demo slide, with presenter notes. Covers the app and its AI feature, the AI test model, the 3D decision table, sample test cases, defects and problems, test complexity and coverage, and the conventional-versus-AI comparison with statistics. Tables and figures are numbered; the recorded demo is embedded on the last slide. |
+| [Speaker script](Speaker_Script.md) | Presenter notes with timings, about 16 minutes (Thomas: slides 1–8, Sai: 9–15) |
 | [Watch the execution demo](Execution_Demo.mp4) | Chaptered screen recording with a live terminal, a before-and-after augmentation, five fresh Codex requests, the simulator, cost and script complexity. Includes English captions. |
 | [Demo script and commands](Demo_Script.txt) | Timestamped script and exact demo commands |
 | automation/ | Executable Python scripts, public data sample, fonts, case table and generated fixtures |
 | evidence/ | Original answer text and individual request receipts. The filmed take is separate. |
 | statistics/ | Per-field and per-attempt CSV files, summaries, measured script complexity and `comparison.json` (conventional vs AI-model testing) |
-| presentation/ | Deck generator (`build_deck.js`), image cropper (`make_assets.py`) and slide images |
+| presentation/ | Deck generator (`build_deck.js`), image cropper (`make_assets.py`) and the figure crops it uses |
 | manual_review.html | Timed two-case worksheet for an independent human comparison |
 
 ## Open in Codex CLI
